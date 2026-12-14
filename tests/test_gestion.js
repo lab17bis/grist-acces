@@ -49,6 +49,13 @@ var t = G.planTotaux(meta, { table: 'Projets', colonnes: ['Budget'], fermerSourc
 verifier('totaux : table nommée sans collision', t.table === 'Totaux_Projets_2' && t.actions[0][0] === 'AddTable' && t.actions[0][2][1].formula === 'SUM(Projets.all.Budget)');
 verifier('totaux : source fermée au public', etat(t, 'Projets', 'Budget', 'public') === 'non' && etat(t, 'Totaux_Projets_2', 'Total_Budget', 'public') === 'oui');
 
+// Structure : les éditeurs la modifient par défaut ; la règle -S la leur retire
+var jeu0 = A.preparer(meta.ressources, meta.regles);
+verifier('structure : éditeurs par défaut', A.structure(jeu0, P.editeur).etat === 'oui' && A.structure(jeu0, P.lecteur).etat === 'non');
+var st = G.planStructure(meta);
+verifier('structure : règle avant le +S existant', !st.erreur && st.regles.filter(function (r) { return r.id < 0; })[0].rulePos < 5 && st.actions.length === 1);
+verifier('structure : éditeurs privés, propriétaires gardent', A.structure(A.preparer(st.ressources, st.regles), P.editeur).etat === 'non' && A.structure(A.preparer(st.ressources, st.regles), P.proprietaire).etat === 'oui');
+verifier('structure : ressource par défaut créée si absente', G.planStructure({ ressources: [], regles: [] }).actions[0][1] === '_grist_ACLResources');
 verifier('position sans ressource : à la fin', G.position(meta.regles, null) === 6);
 console.log(ok + ' réussis, ' + ko + ' échoués');
 process.exit(ko ? 1 : 0);

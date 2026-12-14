@@ -8,6 +8,7 @@ Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans ret
 - Règles marquées « grist-acces » dans leur mémo, placées avant les règles existantes ; seules ces règles peuvent être retirées depuis le widget.
 - Publication de totaux sans le détail : table `Totaux_<table>` à formules, avec fermeture facultative de la table source au public.
 - Statut de chaque règle affiché : comprise, non interprétée, posée par le widget.
+- Éditeurs qui modifient la structure : signalés (ils peuvent contourner les règles) ; règle proposée pour le leur retirer.
 
 ## 2026-12-14 (première version)
 - Analyse en lecture seule des règles d'accès d'un document : pour chaque colonne, ce que lisent les propriétaires, les éditeurs, les lecteurs et le public sans compte, avec la règle qui décide.

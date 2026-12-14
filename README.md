@@ -13,7 +13,7 @@ Un document Grist partagé publiquement est lisible **en entier** par toute pers
 | Zone | Ce qu'elle montre |
 | --- | --- |
 | **Synthèse** | Le partage du document (public en lecture, public en écriture, réservé aux personnes invitées), le nombre de personnes par rôle, le nombre de règles, les colonnes sensibles et combien sont lisibles par le public |
-| **Alertes** | Colonnes sensibles lisibles par le public ou par les lecteurs ; écarts entre l'analyse et ce que le public reçoit vraiment (contrôle direct) ; document public sans règle ; téléchargement complet ouvert au public ; document public en écriture ; formulaires publiés ; règles que le widget n'a pas su lire ; colonnes qui semblent sensibles sans être marquées |
+| **Alertes** | Colonnes sensibles lisibles par le public ou par les lecteurs ; éditeurs qui peuvent contourner les règles en modifiant la structure ; écarts entre l'analyse et ce que le public reçoit vraiment (contrôle direct) ; document public sans règle ; téléchargement complet ouvert au public ; document public en écriture ; formulaires publiés ; règles que le widget n'a pas su lire ; colonnes qui semblent sensibles sans être marquées |
 | **Lecture par colonne** | Pour chaque table et chaque colonne : *Lit*, *Ne lit pas* ou *En partie*, pour chacun des quatre profils, avec la règle qui décide. Filtres : colonnes sensibles, lisibles par le public, à examiner ; recherche |
 | **Gérer les accès** | Suggestions tirées des colonnes sensibles ; restriction d'une table ou de colonnes pour un profil (public, lecteurs et public, éditeurs, tous sauf les propriétaires) et des permissions (lire, ajouter, modifier, supprimer) ; publication de totaux sans le détail ; liste des règles posées par le widget, avec retrait |
 | **Règles par table** | Les règles propres à chaque table, dans l'ordre où Grist les applique, traduites en clair, avec leur statut : *comprise*, *non interprétée*, *posée par le widget* |
@@ -60,6 +60,7 @@ Règles posées :
 - Une nouvelle règle est placée **avant** les règles existantes de la même table ou colonne, pour qu'aucune règle plus ancienne ne l'annule.
 - Une règle de colonne est posée colonne par colonne. Si une colonne partage déjà un groupe de règles avec d'autres colonnes, le widget refuse et renvoie vers *Permissions avancées* (Grist interdit qu'une colonne figure dans deux groupes).
 - Aucune règle ne retire de droits aux propriétaires.
+- **Empêcher les éditeurs de modifier la structure** : par défaut, Grist laisse les éditeurs modifier tables, colonnes et formules, ce qui leur permet de contourner les règles qui leur refusent des données. Le widget le signale (les colonnes concernées passent à *En partie*, « contournable ») et propose la règle `user.Access != OWNER` → structure refusée, la même que la case de Grist dans *Permissions avancées*. Les éditeurs gardent la saisie et la modification des lignes.
 - **Publier des totaux sans le détail** crée une table `Totaux_<table>` d'une ligne : nombre de lignes et sommes des colonnes choisies, en formules. Option : fermer la table source au public dans le même envoi. C'est la seule action qui crée une table, et seulement à votre demande.
 
 Les règles sur mesure (conditions par équipe, par personne, attributs d'utilisateur, conditions sur les lignes) restent à poser dans *Permissions avancées*.

@@ -154,6 +154,8 @@
     var rolePublic = p.etat === 'public' ? p.role : p.etat === 'inconnu' ? 'viewers' : null;
     var profils = A.profils(rolePublic);
     var jeu = A.preparer(brut.ressources || [], brut.regles || []);
+    var editeur = profils.filter(function (x) { return x.id === 'editeur'; })[0];
+    var structureEditeurs = A.structure(jeu, editeur).etat !== 'non';
     var parRef = {};
     brut.tables.forEach(function (t) { parRef[t.id] = t; });
     var tables = brut.tables.filter(function (t) { return t.tableId && !/^_grist/.test(t.tableId); }).map(function (t) {
@@ -161,7 +163,10 @@
       var cols = brut.colonnes.filter(function (c) { return c.parentId === t.id && !COLONNES_TECHNIQUES.test(c.colId); }).map(function (c) {
         var lec = {};
         profils.forEach(function (pr) {
-          lec[pr.id] = A.lecture(jeu, source ? source.tableId : t.tableId, c.colId, pr, { synthese: !!source });
+          var l = A.lecture(jeu, source ? source.tableId : t.tableId, c.colId, pr, { synthese: !!source });
+          // Un éditeur qui modifie la structure peut contourner une règle qui lui refuse la lecture.
+          if (pr.id === 'editeur' && structureEditeurs && l.etat === 'non') l = { etat: 'partiel', raisons: ['structure'], regles: l.regles };
+          lec[pr.id] = l;
         });
         return { colId: c.colId, libelle: c.label || c.colId, formule: !!c.isFormula, type: c.type || '', lecture: lec,
           sensible: estSensible(t.tableId, c.colId), suggestion: options.suggestions && !estSensible(t.tableId, c.colId) && A.semblesSensible(c.colId, c.label) };
@@ -193,7 +198,7 @@
       widgets.push({ page: vues[s.parentId] || '', titre: s.title || '', table: table, url: cv.url || '', acces: cv.access || 'none',
         moiMeme: !DEMO && cv.url && location.href.split('#')[0].split('?')[0].indexOf(cv.url.split('#')[0].split('?')[0]) === 0 });
     });
-    analyse = { partage: p, proprietaire: proprietaire, jeu: jeu, profils: profils, tables: tables, copies: copies, widgets: widgets, formulaires: formulaires };
+    analyse = { structureEditeurs: structureEditeurs, partage: p, proprietaire: proprietaire, jeu: jeu, profils: profils, tables: tables, copies: copies, widgets: widgets, formulaires: formulaires };
     analyse.alertes = alertes(analyse);
   }
 
@@ -240,6 +245,8 @@
     a.formulaires.forEach(function (f) {
       l.push({ type: 'warning', titre: 'Formulaire publié sur la table ' + f.table, texte: 'Le formulaire « ' + esc(f.titre || f.page) + ' » est ouvert à toute personne qui a son lien. Grist le laisse ajouter des lignes à la table <code>' + esc(f.table) + '</code>, dans toutes ses colonnes, sans tenir compte des règles d\'accès.' });
     });
+    var contournables = colonnesOu(a, function (c) { return c.lecture.editeur.raisons.indexOf('structure') >= 0; });
+    if (a.structureEditeurs && contournables.length) l.push({ type: 'warning', titre: 'Les éditeurs peuvent contourner les règles', texte: 'Grist laisse les éditeurs modifier la structure du document (tables, colonnes, formules) : ils peuvent ainsi lire ' + nomsColonnes(contournables) + ', que les règles leur refusent. Retirez-leur ce droit dans <a href="#ga-gerer">Gérer les accès</a>.' });
     if (a.jeu.nbIncomprises) l.push({ type: 'info', titre: pluriel(a.jeu.nbIncomprises, 'règle non interprétée', 'règles non interprétées'), texte: 'Leur condition dépasse ce que le widget sait lire : les colonnes concernées sont notées « En partie ». Vérifiez-les avec « Voir en tant que ».' });
     var sug = colonnesOu(a, function (c) { return c.suggestion; });
     if (sug.length) l.push({ type: 'info', titre: pluriel(sug.length, 'colonne semble sensible', 'colonnes semblent sensibles') + ' sans être marquée' + (sug.length > 1 ? 's' : ''), texte: nomsColonnes(sug) + '. D\'après leur nom seulement : cochez « Sensible » dans le tableau si c\'est le cas.' });
@@ -260,7 +267,7 @@
     non: { libelle: 'Ne lit pas', symbole: '✕', classe: 'neutre' },
     partiel: { libelle: 'En partie', symbole: '!', classe: 'warning' }
   };
-  var RAISONS = { lignes: 'selon les lignes', personne: 'selon la personne', inconnu: 'règle non interprétée' };
+  var RAISONS = { lignes: 'selon les lignes', personne: 'selon la personne', inconnu: 'règle non interprétée', structure: 'contournable (structure)' };
 
   function explication(r, profil) {
     if (r.sansAcces) return 'Le document n\'est pas partagé publiquement.';

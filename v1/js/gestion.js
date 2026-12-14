@@ -144,9 +144,28 @@
     return res;
   }
 
+  // Empêcher les éditeurs de modifier la structure : règle « -S » sur les règles par défaut du document,
+  // comme le fait la case de Grist dans Permissions avancées.
+  var FORMULE_STRUCTURE = 'user.Access != OWNER';
+  function planStructure(meta) {
+    var ressources = copie(meta.ressources || []), regles = copie(meta.regles || []), actions = [];
+    var res = ressources.filter(function (r) { return r.tableId === '*' && r.colIds === '*'; })[0], resId;
+    if (res && regles.some(function (x) { return x.resource === res.id && x.aclFormula === FORMULE_STRUCTURE && x.permissionsText === '-S'; })) return { erreur: 'Cette règle est déjà en place.' };
+    if (res) resId = res.id;
+    else {
+      resId = -1; ressources.push({ id: -1, tableId: '*', colIds: '*' });
+      actions.push(['BulkAddRecord', '_grist_ACLResources', [-1], { tableId: ['*'], colIds: ['*'] }]);
+    }
+    var r = { id: -1000, resource: resId, aclFormula: FORMULE_STRUCTURE, permissionsText: '-S', rulePos: position(regles, res ? res.id : null),
+      memo: MARQUE + ' : modifier la structure refusé à tous sauf les propriétaires', userAttributes: '' };
+    regles.push(r);
+    actions.push(['BulkAddRecord', '_grist_ACLRules', [null], { resource: [r.resource], aclFormula: [r.aclFormula], permissionsText: ['-S'], rulePos: [r.rulePos], memo: [r.memo], userAttributes: [''] }]);
+    return { actions: actions, ressources: ressources, regles: regles, structure: true };
+  }
+
   global.GestionAcces = {
     MARQUE: MARQUE, CIBLES: CIBLES, PERMISSIONS: PERMISSIONS,
     estDuWidget: estDuWidget, texteDroits: texteDroits, position: position,
-    planRegle: planRegle, planRetrait: planRetrait, planTotaux: planTotaux
+    planRegle: planRegle, planRetrait: planRetrait, planTotaux: planTotaux, planStructure: planStructure
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -54,9 +54,14 @@
         });
       });
     });
-    return Object.keys(groupes).map(function (k) { return groupes[k]; });
+    var liste = Object.keys(groupes).map(function (k) { return groupes[k]; });
+    var ed = a.profils.filter(function (p) { return p.id === 'editeur'; })[0];
+    var s0 = A.structure(avant, ed).etat, s1 = A.structure(apres, ed).etat;
+    if (s0 !== s1) liste.push({ profil: ed, bit: 'S', apres: s1, elements: [] });
+    return liste;
   }
   function texteEffet(g) {
+    if (g.bit === 'S') return '<strong>' + esc(g.profil.libelle) + '</strong> ' + (g.apres === 'non' ? 'ne pourront plus modifier la structure (tables, colonnes, formules) ni contourner les règles' : 'pourront modifier la structure');
     var v = VERBES[g.bit][g.apres === 'oui' ? 0 : g.apres === 'non' ? 1 : 2][g.profil.id === 'public' ? 0 : 1];
     var l = g.elements.slice(0, 6).map(function (x) { return '<code>' + esc(x) + '</code>'; }).join(', ') + (g.elements.length > 6 ? ' et ' + (g.elements.length - 6) + ' autres' : '');
     return '<strong>' + esc(g.profil.libelle) + '</strong> ' + v + ' ' + l;
@@ -65,6 +70,7 @@
   function attendus(liste) {
     var res = [];
     liste.forEach(function (g) {
+      if (g.bit === 'S') { res.push({ s: true, p: g.profil.id, e: g.apres }); return; }
       g.elements.forEach(function (e) { var p = e.split('.'); res.push({ t: p[0], c: p[1] || '', p: g.profil.id, b: g.bit, e: g.apres }); });
     });
     return res.slice(0, 200);
@@ -76,6 +82,9 @@
 
   function suggestions(a) {
     var l = [];
+    var contournables = a.tables.some(function (t) { return t.colonnes.some(function (c) { return c.lecture.editeur.raisons.indexOf('structure') >= 0; }); });
+    if (a.structureEditeurs && contournables) l.push({ titre: 'Empêcher les éditeurs de modifier la structure', table: 'document', structure: true,
+      texte: 'Sans cela, les éditeurs peuvent contourner les règles qui leur refusent des données. Ils pourront toujours saisir et modifier les lignes.' });
     tablesUtiles(a).forEach(function (t) {
       var pub = t.colonnes.filter(function (c) { return c.sensible && (c.lecture.public.etat !== 'non' || c.recuParPublic); });
       var lec = t.colonnes.filter(function (c) { return c.sensible && c.lecture.lecteur.etat !== 'non'; });
@@ -233,7 +242,7 @@
     if (!x) return null;
     var jeu = A.preparer(ctx.meta().ressources, ctx.meta().regles), prof = {};
     a.profils.forEach(function (p) { prof[p.id] = p; });
-    var rates = (x.controles || []).filter(function (c) { return prof[c.p] && A.permission(jeu, c.t, c.c, prof[c.p], c.b).etat !== c.e; });
+    var rates = (x.controles || []).filter(function (c) { return prof[c.p] && (c.s ? A.structure(jeu, prof[c.p]) : A.permission(jeu, c.t, c.c, prof[c.p], c.b)).etat !== c.e; });
     return rates.length
       ? { type: 'error', texte: x.texte + ' Mais l\'analyse ne retrouve pas ' + rates.length + ' des changements attendus : vérifiez dans Permissions avancées.' }
       : { type: 'success', texte: x.texte + ' L\'analyse relancée confirme l\'effet prévu' + (x.controles && x.controles.length ? ' (' + x.controles.length + ' contrôle' + (x.controles.length > 1 ? 's' : '') + ').' : '.') };
@@ -245,7 +254,8 @@
     var a = ctx.etat(), act = b.getAttribute('data-gg');
     if (act === 'suggestion') {
       var s = suggestions(a)[+b.getAttribute('data-i')];
-      if (s.totaux) { totaux = { table: s.table, colonnes: s.colonnes.slice(), fermerSource: true }; preparerTotaux(a); }
+      if (s.structure) { var ps = G.planStructure(ctx.meta()); apercu = ps.erreur ? { type: 'regle', erreur: ps.erreur } : { type: 'regle', plan: ps, effets: effets(a, ps) }; }
+      else if (s.totaux) { totaux = { table: s.table, colonnes: s.colonnes.slice(), fermerSource: true }; preparerTotaux(a); }
       else { forme = { table: s.table, portee: 'colonnes', colonnes: s.colonnes.slice(), cible: s.cible, bits: s.bits }; preparerRegle(a); }
       ctx.rendre();
       var cible = document.querySelector('.gg-apercu');

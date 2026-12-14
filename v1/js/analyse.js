@@ -327,6 +327,14 @@
     return decider(reglesPour(jeu, tableId, colId, sansColonnes), profil, bit);
   }
 
+  // Modifier la structure (tables, colonnes, formules) : règles par défaut du document, bit S.
+  // Grist l'accorde aux éditeurs tant qu'aucune règle ne le retire ; un éditeur qui l'a peut
+  // contourner les règles d'accès qui le concernent.
+  function structure(jeu, profil) {
+    if (profil.sansAcces || !parRole(profil, 'S')) return { etat: 'non', raisons: [], regles: [], parDefaut: true };
+    return decider(reglesPour(jeu, '\u0000defaut', '', true), profil, 'S');
+  }
+
   // Copie complète (téléchargement du .grist, copie du document) : réservée à qui lit tout,
   // sauf règle spéciale « FullCopies » qui l'accorde.
   function copieComplete(jeu, profil, toutLu) {
@@ -361,6 +369,6 @@
   global.AnalyseAcces = {
     EMAIL_ANONYME: EMAIL_ANONYME,
     analyser: analyser, evaluer: evaluer, verite: verite, permissions: permissions,
-    preparer: preparer, lecture: lecture, permission: permission, copieComplete: copieComplete, profils: profils, semblesSensible: semblesSensible
+    preparer: preparer, lecture: lecture, permission: permission, structure: structure, copieComplete: copieComplete, profils: profils, semblesSensible: semblesSensible
   };
 })(typeof window !== 'undefined' ? window : globalThis);
