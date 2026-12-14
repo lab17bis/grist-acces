@@ -76,3 +76,21 @@ body { background: var(--background-default-grey); color: var(--text-default-gre
   .ga-pied, .ga-filtres, #ga-coque { display: none; }
   .ga-table { break-inside: avoid; }
 }
+
+/* Gérer les accès */
+.gg h3 { margin: 1.25rem 0 .5rem; }
+.gg-aide { color: var(--text-mention-grey); margin-bottom: .75rem; }
+.gg-suggestions { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .75rem; }
+.gg-suggestion { border: 1px solid var(--border-default-grey); border-left: 4px solid var(--border-plain-warning); padding: .75rem 1rem; }
+.gg-suggestion p { margin-bottom: .5rem; }
+.gg-suggestion__titre { font-weight: 700; }
+.gg-form { border: 1px solid var(--border-default-grey); padding: 1rem; margin-top: 1rem; }
+.gg-form .fr-fieldset { margin-bottom: .25rem; }
+.gg-form .fr-fieldset__legend { padding-bottom: .25rem; font-weight: 700; }
+.gg-table, .gg-table:last-of-type { max-width: 24rem; margin-bottom: .75rem; }
+.gg-apercu { margin-top: 1rem; margin-bottom: 0; }
+.gg-apercu ul:not(.fr-btns-group) { margin-bottom: .75rem; }
+.gg-regles { list-style: none; padding: 0; margin: 0; }
+.gg-regles li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid var(--border-default-grey); }
+.gg-regles li > span { flex: 1 1 20rem; font-size: .875rem; }
+.gg-indication { flex-basis: 100%; margin: 0 .75rem .5rem; }

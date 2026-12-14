@@ -56,7 +56,7 @@
     getDocName: function () { return Promise.resolve('doc-test'); },
     getAccessToken: function () { return Promise.resolve({ token: 'jeton', baseUrl: 'https://grist.test/api/docs/doc-test', ttlMsecs: 300000 }); },
     applyUserActions: function (actions) {
-      var ret = [];
+      var ret = [], negatifs = {};
       try {
         actions.forEach(function (a) {
           M.journal.push(a[0] + ' ' + a[1]);
@@ -71,7 +71,11 @@
             case 'ModifyColumn': Object.assign(doc[t].colonnes[a[2]], a[3]); ret.push(null); break;
             case 'SetDisplayFormula': ret.push(null); break;
             case 'AddRecord': ret.push(ajouter(t, a[3] || {})); break;
-            case 'BulkAddRecord': ret.push(a[2].map(function (x, i) { var ch = {}; Object.keys(a[3]).forEach(function (k) { ch[k] = a[3][k][i]; }); return ajouter(t, ch); })); break;
+            // Identifiants négatifs : comme Grist, ils désignent les lignes ajoutées plus tôt dans le même envoi.
+            case 'BulkAddRecord': ret.push(a[2].map(function (x, i) {
+              var ch = {}; Object.keys(a[3]).forEach(function (k) { var v = a[3][k][i]; ch[k] = typeof v === 'number' && v < 0 && negatifs[v] ? negatifs[v] : v; });
+              var nid = ajouter(t, ch); if (typeof x === 'number' && x < 0) negatifs[x] = nid; return nid;
+            })); break;
             case 'UpdateRecord': { var l = doc[t].lignes.filter(function (x) { return x.id === a[2]; })[0]; if (!l) throw new Error('ligne absente'); Object.assign(l, a[3]); ret.push(null); break; }
             case 'RemoveRecord': doc[t].lignes = doc[t].lignes.filter(function (x) { return x.id !== a[2]; }); ret.push(null); break;
             default: throw new Error('action non simulée : ' + a[0]);

@@ -2,6 +2,13 @@
 
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
+## 2026-12-14 (gérer les accès)
+- Nouvelle zone « Gérer les accès » : suggestions tirées des colonnes sensibles, restriction d'une table ou de colonnes pour un profil (public, lecteurs et public, éditeurs, tous sauf les propriétaires) et des permissions choisies, sans formule à écrire.
+- Aperçu de l'effet avant toute écriture, confirmation, puis vérification après rechargement.
+- Règles marquées « grist-acces » dans leur mémo, placées avant les règles existantes ; seules ces règles peuvent être retirées depuis le widget.
+- Publication de totaux sans le détail : table `Totaux_<table>` à formules, avec fermeture facultative de la table source au public.
+- Statut de chaque règle affiché : comprise, non interprétée, posée par le widget.
+
 ## 2026-12-14 (première version)
 - Analyse en lecture seule des règles d'accès d'un document : pour chaque colonne, ce que lisent les propriétaires, les éditeurs, les lecteurs et le public sans compte, avec la règle qui décide.
 - Partage du document lu dans Grist (rôle du public, nombre de personnes par rôle, sans aucune adresse), constaté en interrogeant le document comme un visiteur si le serveur refuse la liste des accès, ou indiqué dans les réglages.

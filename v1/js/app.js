@@ -163,7 +163,7 @@
         profils.forEach(function (pr) {
           lec[pr.id] = A.lecture(jeu, source ? source.tableId : t.tableId, c.colId, pr, { synthese: !!source });
         });
-        return { colId: c.colId, libelle: c.label || c.colId, formule: !!c.isFormula, lecture: lec,
+        return { colId: c.colId, libelle: c.label || c.colId, formule: !!c.isFormula, type: c.type || '', lecture: lec,
           sensible: estSensible(t.tableId, c.colId), suggestion: options.suggestions && !estSensible(t.tableId, c.colId) && A.semblesSensible(c.colId, c.label) };
       });
       var resume = {};
@@ -221,7 +221,7 @@
     var pub = colonnesOu(a, function (c) { return c.sensible && (c.lecture.public.etat !== 'non' || c.recuParPublic); });
     if (pub.length && p.etat !== 'prive') {
       l.push({ type: public_ ? 'error' : 'warning', titre: public_ ? 'Colonnes sensibles lisibles par le public' : 'Colonnes sensibles lisibles si le document devient public',
-        texte: nomsColonnes(pub) + '. Ajoutez une règle d\'accès qui refuse la lecture au public, ou publiez seulement des totaux dans une table de diffusion (voir la documentation).' });
+        texte: nomsColonnes(pub) + '. Fermez-les au public, ou publiez seulement des totaux : voir <a href="#ga-gerer">Gérer les accès</a>.' });
     }
     var lec = colonnesOu(a, function (c) { return c.sensible && c.lecture.lecteur.etat !== 'non'; });
     if (lec.length) {
@@ -282,7 +282,8 @@
     var tuiles = [
       ['Partage du document', etatPartage, p.force ? 'indiqué dans les réglages' : p.etat === 'inconnu' ? 'à indiquer dans Réglages' : p.sonde ? 'constaté comme visiteur sans compte' : 'lu dans Grist'],
       ['Personnes invitées', c ? (c.owners + c.editors + c.viewers) : '–', c ? pluriel(c.owners, 'propriétaire') + ', ' + pluriel(c.editors, 'éditeur') + ', ' + pluriel(c.viewers, 'lecteur') : 'non lu'],
-      ['Règles d\'accès', a.jeu.nbRegles, a.jeu.attributs.length ? pluriel(a.jeu.attributs.length, 'attribut d\'utilisateur', 'attributs d\'utilisateur') : 'sur ' + pluriel(a.tables.length, 'table')],
+      ['Règles d\'accès', a.jeu.nbRegles, a.jeu.nbRegles ? pluriel(a.jeu.nbRegles - a.jeu.nbIncomprises, 'comprise') + ', ' + pluriel(a.jeu.nbIncomprises, 'non interprétée', 'non interprétées') +
+        (a.jeu.attributs.length ? ', ' + pluriel(a.jeu.attributs.length, 'attribut d\'utilisateur', 'attributs d\'utilisateur') : '') : 'aucune règle'],
       ['Colonnes sensibles', colonnesOu(a, function (x) { return x.sensible; }).length, pluriel(colonnesOu(a, function (x) { return x.sensible && x.lecture.public.etat !== 'non'; }).length, 'lisible') + ' par le public']
     ];
     return '<div class="ga-tuiles">' + tuiles.map(function (t) {
@@ -354,7 +355,8 @@
     return '<div class="ga-regles"><p class="fr-text--sm fr-mb-1v"><strong>Règles propres à cette table</strong>, dans l\'ordre où Grist les applique :</p><ul class="fr-text--sm">' + r.map(function (e) {
       return '<li><span class="ga-regle__portee">' + (e.res.colIds === '*' ? 'Toute la table' : 'Colonnes ' + esc(e.res.colIds.split(',').join(', ')) + '') + '</span> : ' +
         '<code>' + esc(e.x.formule || 'tout le monde') + '</code> → ' + esc(texteRegle(e.x)) + (e.x.memo ? ' <em>(' + esc(e.x.memo) + ')</em>' : '') +
-        (e.x.comprise ? '' : ' <span class="fr-badge fr-badge--sm fr-badge--warning fr-badge--no-icon">non interprétée</span>') + '</li>';
+        (e.x.comprise ? ' <span class="fr-badge fr-badge--sm fr-badge--success fr-badge--no-icon">comprise</span>' : ' <span class="fr-badge fr-badge--sm fr-badge--warning fr-badge--no-icon">non interprétée</span>') +
+        (window.GestionAcces.estDuWidget(e.x) ? ' <span class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon">posée par le widget</span>' : '') + '</li>';
     }).join('') + '</ul></div>';
   }
 
@@ -387,9 +389,10 @@
     var a = analyse, focus = document.activeElement && document.activeElement.id;
     var h = (message ? '<div class="fr-alert fr-alert--' + message.type + ' fr-alert--sm ga-message" role="status"><p>' + esc(message.texte) + '</p></div>' : '') +
       '<h1 class="fr-h4 ga-titre">Accès aux données</h1>' +
-      '<p class="fr-text--sm ga-intro">Qui peut lire chaque colonne de ce document, d\'après son partage et ses règles d\'accès. Lecture seule : le widget ne modifie aucune règle.</p>';
+      '<p class="fr-text--sm ga-intro">Qui peut lire chaque colonne de ce document, d\'après son partage et ses règles d\'accès. Le widget n\'écrit une règle qu\'à votre demande, après un aperçu de son effet, et ne touche jamais aux règles posées à la main.</p>';
     if (!a.proprietaire) { zone.innerHTML = h + vueAlertes(a); return; }
     h += vueSynthese(a) + '<h2 class="fr-h5 ga-section">Alertes</h2>' + vueAlertes(a) +
+      '<h2 class="fr-h5 ga-section" id="ga-gerer">Gérer les accès</h2>' + window.InterfaceGestion.vue(a) +
       '<h2 class="fr-h5 ga-section">Lecture par colonne</h2>' +
       '<div class="ga-filtres"><div class="fr-select-group"><label class="fr-label" for="ga-vue">Afficher</label><select class="fr-select" id="ga-vue">' +
       [['tout', 'Toutes les colonnes'], ['sensibles', 'Colonnes sensibles'], ['public', 'Colonnes lisibles par le public'], ['examiner', 'Colonnes à examiner']].map(function (o) {
@@ -437,6 +440,7 @@
 
   zone.addEventListener('change', function (e) {
     var el = e.target;
+    if (window.InterfaceGestion.surChangement(e)) return;
     if (el.hasAttribute('data-sensible')) { var x = el.getAttribute('data-sensible').split('|'); marquer(x[0], x[1], el.checked); return; }
     if (el.id === 'ga-vue') { filtre.vue = el.value; rendre(); }
   });
@@ -447,6 +451,43 @@
       rendre();
       var q = document.getElementById('ga-q'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) { /* champ de recherche */ } }
     }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Écriture des règles (onglet Gérer les accès)
+  // ---------------------------------------------------------------------------
+
+  function coupure(err) { return /disposed|closed|disconnect/i.test(String((err && err.message) || err)); }
+  // Démonstration : le plan est appliqué à la copie en mémoire. Dans Grist : une seule action ;
+  // Grist recharge le document (et le widget) quand les règles changent, la coupure n'est pas un échec.
+  function appliquerPlan(plan) {
+    if (DEMO) {
+      var ids = {}, prochain = 1000 + brut.ressources.length + brut.regles.length;
+      plan.ressources.forEach(function (r) { if (r.id < 0) ids[r.id] = ++prochain; });
+      brut.ressources = plan.ressources.map(function (r) { return r.id < 0 ? Object.assign({}, r, { id: ids[r.id] }) : r; });
+      brut.regles = plan.regles.map(function (r) { return r.id < 0 ? Object.assign({}, r, { id: ++prochain, resource: ids[r.resource] || r.resource }) : r; });
+      if (plan.nouvelleTable) {
+        var tid = ++prochain;
+        brut.tables = brut.tables.concat([{ id: tid, tableId: plan.table, summarySourceTable: 0 }]);
+        brut.colonnes = brut.colonnes.concat(plan.actions[0][2].map(function (c) { return { id: ++prochain, parentId: tid, colId: c.id, label: c.label, type: c.type, isFormula: true }; }));
+      }
+      return Promise.resolve();
+    }
+    return grist.docApi.applyUserActions(plan.actions).catch(function (err) { if (!coupure(err)) throw err; });
+  }
+  function recharger() {
+    message = null;
+    (DEMO ? Promise.resolve() : chargerGrist()).then(function () { rendre(); verifierApresEcriture(); });
+  }
+  function verifierApresEcriture() {
+    if (!analyse) return;
+    var m = window.InterfaceGestion.verifierAttendu(analyse);
+    if (m) { message = { type: m.type, texte: (DEMO ? 'Démonstration, rien n\'est enregistré. ' : '') + m.texte }; rendre(); }
+  }
+  window.InterfaceGestion.monter({
+    zone: zone, esc: esc, rendre: rendre, recharger: recharger, appliquer: appliquerPlan,
+    etat: function () { return analyse; },
+    meta: function () { return { ressources: brut.ressources || [], regles: brut.regles || [] }; }
   });
 
   // ---------------------------------------------------------------------------
@@ -559,7 +600,7 @@
     grist.onOptions(function (o) {
       appliquerOptions(o || {});
       if (!charge) charge = chargerGrist().then(function () { monterCoque(); }, erreur);
-      charge.then(rendre);
+      charge.then(function () { rendre(); verifierApresEcriture(); });
     });
     // Sans options (vue toute neuve), Grist appelle quand même onOptions ; par sécurité, on lance l'analyse.
     setTimeout(function () { if (!charge) { charge = chargerGrist().then(function () { monterCoque(); }, erreur); charge.then(rendre); } }, 1500);

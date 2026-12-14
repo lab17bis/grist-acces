@@ -1,8 +1,8 @@
 # grist-acces
 
-> **Widget pour Grist, au Système de design de l'État (DSFR).** Il montre qui peut lire chaque colonne d'un document Grist : propriétaires, éditeurs, lecteurs et public sans compte. Il alerte quand une colonne que vous marquez sensible est lisible par le public ou par les lecteurs, quand le document public peut être téléchargé en entier, et quand un formulaire publié ouvre une table à tous.
+> **Widget pour Grist, au Système de design de l'État (DSFR).** Il montre qui peut lire chaque colonne d'un document Grist : propriétaires, éditeurs, lecteurs et public sans compte. Il alerte quand une colonne que vous marquez sensible est lisible par le public ou par les lecteurs, propose les règles qui corrigent, et les pose pour vous, sans formule à écrire.
 
-**Lecture seule** : le widget ne crée, ne modifie et ne supprime aucune règle d'accès. Il décrit ce que Grist applique ; c'est à vous de corriger dans *Permissions avancées*. Tout se règle dans Grist, sans toucher au code. Le dépôt ne contient que le code : aucune donnée réelle.
+**Rien sans votre accord** : le widget n'écrit une règle d'accès qu'à votre demande, après un aperçu de son effet. Il ne modifie ni ne retire jamais une règle posée à la main ou par un autre outil. Tout se règle dans Grist, sans toucher au code. Le dépôt ne contient que le code : aucune donnée réelle.
 
 Démonstration avec un document fictif (rien n'est enregistré) : <https://lab17bis.github.io/grist-acces/v1/>
 
@@ -15,7 +15,8 @@ Un document Grist partagé publiquement est lisible **en entier** par toute pers
 | **Synthèse** | Le partage du document (public en lecture, public en écriture, réservé aux personnes invitées), le nombre de personnes par rôle, le nombre de règles, les colonnes sensibles et combien sont lisibles par le public |
 | **Alertes** | Colonnes sensibles lisibles par le public ou par les lecteurs ; écarts entre l'analyse et ce que le public reçoit vraiment (contrôle direct) ; document public sans règle ; téléchargement complet ouvert au public ; document public en écriture ; formulaires publiés ; règles que le widget n'a pas su lire ; colonnes qui semblent sensibles sans être marquées |
 | **Lecture par colonne** | Pour chaque table et chaque colonne : *Lit*, *Ne lit pas* ou *En partie*, pour chacun des quatre profils, avec la règle qui décide. Filtres : colonnes sensibles, lisibles par le public, à examiner ; recherche |
-| **Règles par table** | Les règles propres à chaque table, dans l'ordre où Grist les applique, traduites en clair |
+| **Gérer les accès** | Suggestions tirées des colonnes sensibles ; restriction d'une table ou de colonnes pour un profil (public, lecteurs et public, éditeurs, tous sauf les propriétaires) et des permissions (lire, ajouter, modifier, supprimer) ; publication de totaux sans le détail ; liste des règles posées par le widget, avec retrait |
+| **Règles par table** | Les règles propres à chaque table, dans l'ordre où Grist les applique, traduites en clair, avec leur statut : *comprise*, *non interprétée*, *posée par le widget* |
 | **Widgets et formulaires** | Chaque widget personnalisé (page, adresse, table, accès demandé) et ce qu'il peut montrer au public ; chaque formulaire publié |
 
 *En partie* signifie que la règle dépend de la ligne (condition sur `rec`), de la personne (courriel précis, attribut d'utilisateur) ou d'une formule que le widget ne sait pas lire. Les états ne reposent jamais sur la couleur seule : chaque case porte un symbole et un texte.
@@ -38,6 +39,31 @@ Placez cette page dans un document où elle n'est visible que des propriétaires
 
 Les colonnes marquées et les réglages sont enregistrés avec la vue, dans le document. Ils ne modifient ni les tables ni les règles.
 
+## Gérer les accès
+
+Dans Grist, le rôle donne les droits (propriétaire, éditeur, lecteur ; le public sans compte a le rôle de lecteur). Une règle d'accès ne peut que les **restreindre**. Pour donner un accès, invitez la personne avec le bon rôle (*Partager*) ou retirez une restriction.
+
+1. **Partir d'une suggestion** (*Préparer*) ou remplir le formulaire *Restreindre un accès* : la table, toute la table ou certaines colonnes, le profil, les permissions retirées. Sur des colonnes, Grist ne règle que la lecture et la modification ; l'ajout et la suppression se règlent sur toute la table.
+2. **Voir l'effet** : le widget simule la règle et liste ce qui change (« Public (sans compte) ne lira plus Contacts.Courriel »). Rien n'est encore écrit.
+3. **Appliquer** : la règle est posée, l'analyse relancée, et le widget confirme que l'effet prévu est bien là (ou signale l'écart).
+
+Règles posées :
+
+| Profil | Condition écrite |
+| --- | --- |
+| Public (sans compte) | `not user.IsLoggedIn` |
+| Lecteurs et public | `user.Access == VIEWER` |
+| Éditeurs | `user.Access == EDITOR` |
+| Tous sauf les propriétaires | `user.Access != OWNER` |
+
+- Chaque règle porte dans son mémo la mention `grist-acces`. Le widget ne retire que ces règles-là, jamais les autres.
+- Une nouvelle règle est placée **avant** les règles existantes de la même table ou colonne, pour qu'aucune règle plus ancienne ne l'annule.
+- Une règle de colonne est posée colonne par colonne. Si une colonne partage déjà un groupe de règles avec d'autres colonnes, le widget refuse et renvoie vers *Permissions avancées* (Grist interdit qu'une colonne figure dans deux groupes).
+- Aucune règle ne retire de droits aux propriétaires.
+- **Publier des totaux sans le détail** crée une table `Totaux_<table>` d'une ligne : nombre de lignes et sommes des colonnes choisies, en formules. Option : fermer la table source au public dans le même envoi. C'est la seule action qui crée une table, et seulement à votre demande.
+
+Les règles sur mesure (conditions par équipe, par personne, attributs d'utilisateur, conditions sur les lignes) restent à poser dans *Permissions avancées*.
+
 ## Protéger une colonne : la méthode qui fonctionne
 
 1. **Refuser la lecture par une règle.** *Permissions avancées › Ajouter des règles de table* (ou de colonnes), condition par exemple `user.Access != OWNER` ou `not user.IsLoggedIn`, permission *Lecture* refusée.
@@ -48,7 +74,7 @@ Quand un visiteur ne peut pas lire toutes les données, Grist lui refuse aussi l
 
 ## Fonctionnement et sécurité
 
-- Le widget lit les tables internes de Grist : tables et colonnes, règles d'accès (`_grist_ACLResources`, `_grist_ACLRules`), pages et sections. Il n'écrit que ses propres options.
+- Le widget lit les tables internes de Grist : tables et colonnes, règles d'accès (`_grist_ACLResources`, `_grist_ACLRules`), pages et sections. Il écrit ses propres options et, à votre demande seulement, ses règles d'accès et les tables de totaux. Quand les règles changent, Grist recharge le document et le widget : c'est normal.
 - **Partage** : il interroge l'API du document (`/access`) avec le jeton temporaire que Grist donne au widget, en lecture seule. Il ne garde que le rôle du public et le **nombre** de personnes par rôle : aucune adresse n'est affichée ni enregistrée. Si le serveur refuse cette liste au jeton (c'est le cas de certains serveurs Grist), le widget interroge le document **sans être connecté**, comme un visiteur : une réponse veut dire que le document est public, un refus qu'il ne l'est pas. Le nombre de personnes invitées n'est alors pas connu.
 - **Contrôle direct** (document public seulement) : chaque table est demandée comme le ferait un visiteur sans compte, une ligne au plus. Le widget compare ce qu'il reçoit à son analyse : une table ou une colonne reçue alors que l'analyse prévoyait un refus est signalée comme un écart (règle sans l'effet attendu). Les colonnes reçues portent la mention *reçue en direct*. Le contenu reçu n'est ni affiché ni conservé : seuls les noms de colonnes servent.
 - Aucune donnée ne quitte le document : pas de service extérieur, pas de statistiques de visite.
@@ -59,7 +85,8 @@ Quand un visiteur ne peut pas lire toutes les données, Grist lui refuse aussi l
 - **Analyse indicative.** Elle repère ce qui est ouvert ; elle ne garantit pas ce qui est fermé. Seul Grist applique les règles : contrôlez avec *Voir en tant que*. Le contrôle direct confirme ce que reçoit le public, mais seulement sur la première ligne visible de chaque table : une règle qui ne cache qu'une partie des lignes n'est pas contrôlée ligne à ligne.
 - Les conditions comprises : rôle (`user.Access`), courriel, nom, connexion (`user.IsLoggedIn`), comparaisons, `and`, `or`, `not`, `in`, listes, `lower()`. Une condition sur la ligne, sur une personne précise ou sur un attribut d'utilisateur donne *En partie*. Une formule plus complexe est signalée comme non interprétée.
 - Les tables de synthèse suivent les règles de leur table source au niveau de la table ; leurs colonnes sont analysées sans les règles de colonnes de la source.
-- Les règles d'écriture (création, modification, suppression) sont affichées dans la liste des règles, mais l'analyse porte sur la lecture.
+- Le tableau par colonne porte sur la lecture. L'aperçu d'une règle tient aussi compte de l'écriture (ajout, modification, suppression).
+- La table de totaux ne regroupe pas par catégorie : elle donne des totaux généraux. Pour des totaux par catégorie, créez une table de synthèse dans une table ouverte, ou des formules à la main.
 - Aucun audit RGAA n'a été mené.
 
 ## Version stable et version en cours
@@ -70,11 +97,11 @@ L'adresse sans numéro (`https://lab17bis.github.io/grist-acces/`) suit la versi
 
 Pour figer une nouvelle version stable après des tests réussis : `sh outils/figer-version.sh 1`, puis publiez le dépôt.
 
-Tests : `node tests/test_analyse.js` (moteur d'analyse), puis, avec un serveur à la racine du dépôt (`python3 -m http.server 8795`), `PORT=8795 python3 tests/test_dans_grist.py` (démonstration et API Grist simulée).
+Tests : `node tests/test_analyse.js` (moteur d'analyse) et `node tests/test_gestion.js` (préparation des règles), puis, avec un serveur à la racine du dépôt (`python3 -m http.server 8795`), `PORT=8795 python3 tests/test_dans_grist.py` (démonstration et API Grist simulée).
 
 ## Données partagées avec les autres outils
 
-Ce que fait cet outil : il ne crée aucune table et n'en modifie aucune. Il s'installe sur n'importe quelle table et analyse tout le document, y compris les tables des autres outils de la famille.
+Ce que fait cet outil : il ne modifie aucune table. Il s'installe sur n'importe quelle table et analyse tout le document, y compris les tables des autres outils de la famille. Il ne crée une table (`Totaux_<table>`) que si vous lui demandez de publier des totaux.
 
 ## Autres outils de la même famille
 

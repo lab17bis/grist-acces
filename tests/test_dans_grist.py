@@ -81,6 +81,39 @@ with sync_playwright() as p:
     verifier('démo : partage réservé, public ne lit rien', 'Réservé aux personnes invitées' in pg.locator('.ga-tuiles').inner_text() and pg.locator('.ga-grille tbody tr td:last-child .ga-etat--success').count() == 0)
     pg.close()
 
+    # --- Démonstration : gérer les accès
+    pg = b.new_page(viewport={'width': 1280, 'height': 900})
+    pg.on('pageerror', lambda e: erreurs.append(str(e)))
+    pg.route('https://docs.getgrist.com/**', lambda r: r.fulfill(status=200, body='', content_type='application/javascript'))
+    pg.goto(f'http://localhost:{PORT}/'); pg.locator('.gg').wait_for()
+    titres = pg.locator('.gg-suggestion__titre').all_inner_texts()
+    verifier('gérer : trois suggestions', len(titres) == 3 and titres[0].startswith('Fermer au public'))
+    pg.locator('[data-gg=suggestion]').first.click()
+    verifier('gérer : aperçu avant écriture', 'Public (sans compte) ne lira plus Projets.Budget_demande' in pg.locator('.gg-apercu').inner_text())
+    pg.locator('[data-gg=confirmer]').click()
+    pg.locator('.ga-message').wait_for()
+    verifier('gérer : écriture vérifiée après coup', "confirme l'effet prévu" in pg.locator('.ga-message').inner_text())
+    verifier('gérer : alerte publique levée', 'Colonnes sensibles lisibles par le public' not in pg.locator('.ga-alertes').inner_text())
+    verifier('gérer : règle listée comme posée par le widget', pg.locator('.gg-regles li').count() == 1)
+    pg.locator('[data-gg=retirer]').click()
+    verifier('gérer : aperçu du retrait', 'lira en partie' in pg.locator('.gg-apercu').inner_text())
+    pg.locator('[data-gg=confirmer]').click(); pg.wait_for_timeout(200)
+    verifier('gérer : retrait fait', pg.locator('.gg-regles li').count() == 0 and 'Colonnes sensibles lisibles par le public' in pg.locator('.ga-alertes').inner_text())
+    # Formulaire : colonnes -> ajout et suppression grisés
+    pg.select_option('#gg-table', 'Contacts'); pg.locator('label[for=gg-portee-colonnes]').click()
+    verifier('gérer : ajout et suppression grisés sur des colonnes', pg.locator('#gg-bit-C').is_disabled() and pg.locator('#gg-bit-D').is_disabled() and not pg.locator('#gg-bit-U').is_disabled())
+    pg.locator('[data-gg=voir-regle]').click()
+    verifier('gérer : aucune colonne choisie', 'au moins une colonne' in pg.locator('.gg-apercu').inner_text())
+    pg.locator('label[for=gg-portee-table]').click(); pg.locator('label[for=gg-cible-editeurs]').click()
+    pg.locator('label[for=gg-bit-R]').click(); pg.locator('label[for=gg-bit-D]').click(); pg.locator('[data-gg=voir-regle]').click()
+    verifier('gérer : éditeurs privés de suppression', 'Éditeurs ne pourront plus supprimer de lignes de Contacts' in pg.locator('.gg-apercu').inner_text())
+    # Totaux
+    pg.locator('[data-gg=suggestion]').nth(2).click()
+    verifier('gérer : aperçu des totaux', 'Totaux_Projets' in pg.locator('.gg-apercu').inner_text())
+    pg.locator('[data-gg=confirmer]').click(); pg.wait_for_timeout(200)
+    verifier('gérer : table de totaux créée et lisible', any('Totaux_Projets' in t for t in pg.locator('.ga-table__nom').all_inner_texts()))
+    pg.close()
+
     # --- Dans Grist : document public, règle sur Budget
     m = mock(meta_tables(REGLES, RESSOURCES, sections=[
         {'id': 1, 'parentId': 1, 'tableRef': 1, 'parentKey': 'custom', 'title': 'Tableau', 'options': json.dumps({'customView': json.dumps({'url': 'https://w.exemple.fr/x/', 'access': 'read table'})}), 'shareOptions': ''},
@@ -105,6 +138,17 @@ with sync_playwright() as p:
     pg.wait_for_function("window.MOCK.options && window.MOCK.options.sensibles.Agents.length === 2")
     verifier('grist : marque enregistrée', pg.evaluate('window.MOCK.options.sensibles.Agents') == ['Courriel', 'Nom'])
     verifier('grist : accès complet demandé', pg.evaluate('window.MOCK.ready.requiredAccess') == 'full')
+    # Écrire une règle : fermer Agents.Courriel au public, puis vérifier après rechargement
+    f.locator('[data-gg=suggestion]').first.click()
+    f.locator('[data-gg=confirmer]').click()
+    f.locator('.ga-message').wait_for()
+    acl = pg.evaluate('window.MOCK.tables._grist_ACLRules.lignes')
+    neuve = [r for r in acl if r.get('memo', '').startswith('grist-acces')]
+    res = pg.evaluate('window.MOCK.tables._grist_ACLResources.lignes')
+    cols = sorted(r['colIds'] for r in res if any(n['resource'] == r['id'] for n in neuve))
+    verifier('grist : une règle par colonne, avec sa ressource', len(neuve) == 2 and all(n['aclFormula'] == 'not user.IsLoggedIn' and n['permissionsText'] == '-R' for n in neuve) and cols == ['Courriel', 'Nom'])
+    verifier('grist : effet confirmé après rechargement', "confirme l'effet prévu" in f.locator('.ga-message').inner_text())
+    verifier('grist : règles manuelles intactes', any(r.get('memo') == 'Budget réservé' for r in acl))
     pg.close()
 
     # --- Partage illisible : hypothèse publique, réglage manuel

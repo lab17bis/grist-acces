@@ -290,6 +290,12 @@
 
   // Suit les règles comme Grist : la première qui s'applique et fixe la permission décide ;
   // sans décision, le rôle donne la lecture. Une condition incertaine ouvre les deux possibilités.
+  // Droit donné par le rôle quand aucune règle ne décide : tout le monde lit ; seuls les propriétaires
+  // et les éditeurs écrivent.
+  function parRole(profil, bit) {
+    if (bit === 'R') return true;
+    return profil.user.Access === 'owners' || profil.user.Access === 'editors';
+  }
   function decider(liste, profil, bit) {
     var possibles = {}, raisons = {}, utiles = [];
     for (var i = 0; i < liste.length; i++) {
@@ -302,7 +308,7 @@
       if (b === true) return resultat(possibles, raisons, utiles, false);
       Object.keys(v.r || { inconnu: 1 }).forEach(function (k) { raisons[k] = 1; });
     }
-    possibles['+'] = 1;
+    possibles[parRole(profil, bit) ? '+' : '-'] = 1;
     return resultat(possibles, raisons, utiles, true);
   }
   function resultat(possibles, raisons, utiles, parDefaut) {
@@ -310,9 +316,15 @@
     return { etat: etat, raisons: etat === 'partiel' ? Object.keys(raisons) : [], regles: utiles, parDefaut: parDefaut };
   }
 
-  function lecture(jeu, tableId, colId, profil, options) {
+  function lecture(jeu, tableId, colId, profil, options) { return permission(jeu, tableId, colId, profil, 'R', options); }
+  // Grist applique les règles de colonnes à la lecture et à la modification ; l'ajout et la suppression
+  // de lignes ne dépendent que des règles de table.
+  function permission(jeu, tableId, colId, profil, bit, options) {
     if (profil.sansAcces) return { etat: 'non', raisons: [], regles: [], sansAcces: true };
-    return decider(reglesPour(jeu, tableId, colId, options && options.synthese), profil, 'R');
+    // Une règle ne donne jamais plus que le rôle : un lecteur n'écrit pas, quelles que soient les règles.
+    if (bit !== 'R' && !parRole(profil, bit)) return { etat: 'non', raisons: [], regles: [], parDefaut: true, parRole: true };
+    var sansColonnes = (options && options.synthese) || bit === 'C' || bit === 'D';
+    return decider(reglesPour(jeu, tableId, colId, sansColonnes), profil, bit);
   }
 
   // Copie complète (téléchargement du .grist, copie du document) : réservée à qui lit tout,
@@ -349,6 +361,6 @@
   global.AnalyseAcces = {
     EMAIL_ANONYME: EMAIL_ANONYME,
     analyser: analyser, evaluer: evaluer, verite: verite, permissions: permissions,
-    preparer: preparer, lecture: lecture, copieComplete: copieComplete, profils: profils, semblesSensible: semblesSensible
+    preparer: preparer, lecture: lecture, permission: permission, copieComplete: copieComplete, profils: profils, semblesSensible: semblesSensible
   };
 })(typeof window !== 'undefined' ? window : globalThis);
