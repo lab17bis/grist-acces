@@ -43,7 +43,7 @@ body { background: var(--background-default-grey); color: var(--text-default-gre
 .ga-table > summary::marker { color: var(--text-action-high-blue-france); }
 .ga-table[open] > summary { border-bottom: 1px solid var(--border-default-grey); }
 .ga-table__nom { font-weight: 700; }
-.ga-table__public, .ga-table__nb { font-size: .8125rem; color: var(--text-mention-grey); }
+.ga-table__public, .ga-table__nb, .ga-table__direct { font-size: .8125rem; color: var(--text-mention-grey); }
 .ga-table > .ga-grille, .ga-table > .ga-note, .ga-table > .ga-regles { margin-left: 1rem; margin-right: 1rem; }
 .ga-grille { margin-top: .75rem; margin-bottom: .5rem; }
 .ga-grille table { width: 100%; }
@@ -64,6 +64,7 @@ body { background: var(--background-default-grey); color: var(--text-default-gre
 .ga-etat--warning { background: var(--background-contrast-warning); color: var(--text-default-warning); }
 .ga-etat--neutre { background: var(--background-contrast-grey); color: var(--text-mention-grey); }
 .ga-raison { display: block; font-size: .75rem; color: var(--text-mention-grey); }
+.ga-recu { color: var(--text-default-error); font-weight: 700; }
 
 .ga-limites { margin-top: 1.5rem; }
 

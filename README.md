@@ -13,7 +13,7 @@ Un document Grist partagé publiquement est lisible **en entier** par toute pers
 | Zone | Ce qu'elle montre |
 | --- | --- |
 | **Synthèse** | Le partage du document (public en lecture, public en écriture, réservé aux personnes invitées), le nombre de personnes par rôle, le nombre de règles, les colonnes sensibles et combien sont lisibles par le public |
-| **Alertes** | Colonnes sensibles lisibles par le public ou par les lecteurs ; document public sans règle ; téléchargement complet ouvert au public ; document public en écriture ; formulaires publiés ; règles que le widget n'a pas su lire ; colonnes qui semblent sensibles sans être marquées |
+| **Alertes** | Colonnes sensibles lisibles par le public ou par les lecteurs ; écarts entre l'analyse et ce que le public reçoit vraiment (contrôle direct) ; document public sans règle ; téléchargement complet ouvert au public ; document public en écriture ; formulaires publiés ; règles que le widget n'a pas su lire ; colonnes qui semblent sensibles sans être marquées |
 | **Lecture par colonne** | Pour chaque table et chaque colonne : *Lit*, *Ne lit pas* ou *En partie*, pour chacun des quatre profils, avec la règle qui décide. Filtres : colonnes sensibles, lisibles par le public, à examiner ; recherche |
 | **Règles par table** | Les règles propres à chaque table, dans l'ordre où Grist les applique, traduites en clair |
 | **Widgets et formulaires** | Chaque widget personnalisé (page, adresse, table, accès demandé) et ce qu'il peut montrer au public ; chaque formulaire publié |
@@ -32,7 +32,7 @@ Placez cette page dans un document où elle n'est visible que des propriétaires
 
 *Réglages* (en bas du widget, ou dans le panneau de Grist) :
 
-- **Partage du document** : par défaut, le widget lit le partage dans Grist. S'il n'y arrive pas (serveur Grist qui refuse la demande), indiquez-le : *partagé publiquement en lecture* ou *réservé aux personnes invitées*. Tant que le partage est inconnu, la colonne *Public* montre ce que lirait un visiteur si le document était public.
+- **Partage du document** : par défaut, le widget lit le partage dans Grist, ou le constate en interrogeant le document comme un visiteur. S'il n'y arrive pas (serveur injoignable), indiquez-le : *partagé publiquement en lecture* ou *réservé aux personnes invitées*. Tant que le partage est inconnu, la colonne *Public* montre ce que lirait un visiteur si le document était public.
 - **Signaler les colonnes qui semblent sensibles** : suggestions d'après le nom des colonnes (courriel, téléphone, adresse, montants, commentaires internes…).
 - **En-tête et pied** et **Publication** : les mêmes onglets que les autres widgets de la famille. Le widget n'a pas de page publique.
 
@@ -49,13 +49,14 @@ Quand un visiteur ne peut pas lire toutes les données, Grist lui refuse aussi l
 ## Fonctionnement et sécurité
 
 - Le widget lit les tables internes de Grist : tables et colonnes, règles d'accès (`_grist_ACLResources`, `_grist_ACLRules`), pages et sections. Il n'écrit que ses propres options.
-- **Partage** : il interroge l'API du document (`/access`) avec le jeton temporaire que Grist donne au widget, en lecture seule. Il ne garde que le rôle du public et le **nombre** de personnes par rôle : aucune adresse n'est affichée ni enregistrée.
+- **Partage** : il interroge l'API du document (`/access`) avec le jeton temporaire que Grist donne au widget, en lecture seule. Il ne garde que le rôle du public et le **nombre** de personnes par rôle : aucune adresse n'est affichée ni enregistrée. Si le serveur refuse cette liste au jeton (c'est le cas de certains serveurs Grist), le widget interroge le document **sans être connecté**, comme un visiteur : une réponse veut dire que le document est public, un refus qu'il ne l'est pas. Le nombre de personnes invitées n'est alors pas connu.
+- **Contrôle direct** (document public seulement) : chaque table est demandée comme le ferait un visiteur sans compte, une ligne au plus. Le widget compare ce qu'il reçoit à son analyse : une table ou une colonne reçue alors que l'analyse prévoyait un refus est signalée comme un écart (règle sans l'effet attendu). Les colonnes reçues portent la mention *reçue en direct*. Le contenu reçu n'est ni affiché ni conservé : seuls les noms de colonnes servent.
 - Aucune donnée ne quitte le document : pas de service extérieur, pas de statistiques de visite.
 - **Comment il lit les règles** : comme Grist, règle par règle, des règles de colonnes aux règles de table puis aux règles par défaut ; la première règle qui s'applique décide. Sans règle, le rôle donne la lecture. Les profils types : propriétaire, éditeur, lecteur (connectés), et visiteur anonyme (`anon@getgrist.com`, non connecté, avec le rôle du partage public).
 
 ## Limites
 
-- **Analyse indicative.** Elle repère ce qui est ouvert ; elle ne garantit pas ce qui est fermé. Seul Grist applique les règles : contrôlez avec *Voir en tant que*.
+- **Analyse indicative.** Elle repère ce qui est ouvert ; elle ne garantit pas ce qui est fermé. Seul Grist applique les règles : contrôlez avec *Voir en tant que*. Le contrôle direct confirme ce que reçoit le public, mais seulement sur la première ligne visible de chaque table : une règle qui ne cache qu'une partie des lignes n'est pas contrôlée ligne à ligne.
 - Les conditions comprises : rôle (`user.Access`), courriel, nom, connexion (`user.IsLoggedIn`), comparaisons, `and`, `or`, `not`, `in`, listes, `lower()`. Une condition sur la ligne, sur une personne précise ou sur un attribut d'utilisateur donne *En partie*. Une formule plus complexe est signalée comme non interprétée.
 - Les tables de synthèse suivent les règles de leur table source au niveau de la table ; leurs colonnes sont analysées sans les règles de colonnes de la source.
 - Les règles d'écriture (création, modification, suppression) sont affichées dans la liste des règles, mais l'analyse porte sur la lecture.

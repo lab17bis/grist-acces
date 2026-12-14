@@ -37,7 +37,9 @@ def ouvrir(b, mock, acces, erreurs):
     mockjs = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'grist-mock.js')).read()
     pg.route('https://docs.getgrist.com/grist-plugin-api.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=mockjs))
     if acces is None:
-        pg.route('https://grist.test/**', lambda r: r.fulfill(status=403, body='{}'))
+        pg.route('https://grist.test/**', lambda r: r.abort())
+    elif callable(acces):
+        pg.route('https://grist.test/**', acces)
     else:
         pg.route('https://grist.test/api/docs/doc-test/access**', lambda r: r.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body=json.dumps(acces)))
     pg.goto(f'http://localhost:{PORT}/tests/hote.html')
@@ -110,6 +112,31 @@ with sync_playwright() as p:
     f.locator('.ga-alertes').wait_for()
     verifier('grist : partage inconnu signalé', 'Partage du document inconnu' in f.locator('.ga-alertes').inner_text())
     verifier('grist : colonne Public en hypothèse', 'hypothèse' in f.locator('#ga-contenu').inner_text())
+    pg.close()
+
+    # --- Liste des accès refusée au jeton : le widget interroge le document comme un visiteur
+    def serveur(budget_ouvert):
+        def h(r):
+            u = r.request.url; cors = {'Access-Control-Allow-Origin': '*'}
+            if '/access' in u: return r.fulfill(status=403, headers=cors, body='{}')
+            if u.endswith('/api/docs/doc-test'): return r.fulfill(status=200, content_type='application/json', headers=cors, body=json.dumps({'id': 'doc-test', 'access': 'viewers'}))
+            if '/tables/Agents/records' in u: return r.fulfill(status=200, content_type='application/json', headers=cors, body=json.dumps({'records': [{'id': 1, 'fields': {'Nom': 'A', 'Courriel': 'a@exemple.fr', 'Service': 'S1'}}]}))
+            if '/tables/Budget/records' in u:
+                if budget_ouvert: return r.fulfill(status=200, content_type='application/json', headers=cors, body=json.dumps({'records': [{'id': 1, 'fields': {'Ligne': 'L1', 'Montant': 10}}]}))
+                return r.fulfill(status=403, headers=cors, body='{"error":"Blocked by table read access rules"}')
+            return r.fulfill(status=404, headers=cors, body='{}')
+        return h
+    pg, f = ouvrir(b, mock(meta_tables(REGLES, RESSOURCES), {'sensibles': {'Agents': ['Courriel'], 'Budget': ['Montant']}}), serveur(False), erreurs)
+    f.locator('.ga-alertes').wait_for()
+    verifier('sonde : document public constaté comme visiteur', 'constaté comme visiteur' in f.locator('.ga-tuiles').inner_text())
+    al = f.locator('.ga-alertes').inner_text()
+    verifier('sonde : contrôle direct sans écart', 'Contrôle direct sans écart' in al and 'plus que prévu' not in al)
+    verifier('sonde : colonne reçue signalée', f.locator('#ga-t1 .ga-recu').count() == 3 and 'refusée au public' in f.locator('details.ga-table').nth(1).locator('summary').inner_text())
+    pg.close()
+    pg, f = ouvrir(b, mock(meta_tables(REGLES, RESSOURCES), {'sensibles': {'Budget': ['Montant']}}), serveur(True), erreurs)
+    f.locator('.ga-alertes').wait_for()
+    al = f.locator('.ga-alertes').inner_text()
+    verifier('sonde : écart détecté (règle sans effet)', 'plus que prévu' in al and 'Budget' in al and 'Budget.Montant' in al)
     pg.close()
 
     # --- Personne non propriétaire : règles invisibles

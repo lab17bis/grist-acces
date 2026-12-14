@@ -22,6 +22,7 @@
   var options = JSON.parse(JSON.stringify(OPTIONS_DEFAUT));
   var brut = null;          // tables de métadonnées lues dans le document
   var partage = null;       // { etat: 'public'|'prive'|'inconnu', role, comptes, erreur }
+  var direct = null;        // contrôle direct comme visiteur : { Table: { etat, lignes, colonnes } }
   var analyse = null;       // résultat de calculer()
   var filtre = { vue: 'tout', q: '' };
   var message = null;       // { type, texte } après un enregistrement
@@ -59,19 +60,49 @@
     })).then(function (r) {
       brut = { tables: r[0] || [], colonnes: r[1] || [], ressources: r[2], regles: r[3], vues: r[4] || [], sections: r[5] || [] };
       return lirePartage();
-    }).then(function (p) { partage = p; });
+    }).then(function (p) { partage = p; return controleDirect(); }).then(function (d) { direct = d; });
   }
 
-  // Partage du document : la liste des accès (API Grist, avec le jeton du widget). On ne garde que
-  // le rôle du public et le nombre de personnes par rôle : aucune adresse n'est affichée ni conservée.
+  // Partage du document. D'abord la liste des accès (API Grist, avec le jeton du widget) : on n'en garde
+  // que le rôle du public et le nombre de personnes par rôle, aucune adresse n'est affichée ni conservée.
+  // Si le serveur refuse cette liste au jeton, on interroge le document sans être connecté, comme un
+  // visiteur : une réponse veut dire que le document est public, un refus qu'il ne l'est pas.
+  var adresseDoc = null;
   function lirePartage() {
     if (!grist.docApi.getAccessToken) return Promise.resolve({ etat: 'inconnu', erreur: 'jeton indisponible' });
     return grist.docApi.getAccessToken({ readOnly: true }).then(function (t) {
+      adresseDoc = t.baseUrl;
       return fetch(t.baseUrl + '/access?auth=' + encodeURIComponent(t.token)).then(function (r) {
         if (!r.ok) throw new Error('réponse ' + r.status);
         return r.json();
+      }).then(lireAcces).catch(function () { return sonderPublic(t.baseUrl); });
+    }).catch(function (err) { return { etat: 'inconnu', erreur: String((err && err.message) || err) }; });
+  }
+  function anonyme(url) { return fetch(url, { credentials: 'omit', cache: 'no-store' }); }
+  function sonderPublic(base) {
+    return anonyme(base).then(function (r) {
+      if (r.status === 401 || r.status === 403) return { etat: 'prive', sonde: true };
+      if (!r.ok) throw new Error('réponse ' + r.status);
+      return r.json().then(function (d) {
+        return { etat: 'public', sonde: true, role: d.access === 'editors' || d.access === 'owners' ? d.access : 'viewers' };
       });
-    }).then(lireAcces).catch(function (err) { return { etat: 'inconnu', erreur: String((err && err.message) || err) }; });
+    });
+  }
+  // Contrôle direct, document public seulement : chaque table est demandée comme le ferait un visiteur
+  // sans compte (une ligne au plus). On n'en garde que la réponse et le nom des colonnes reçues.
+  function controleDirect() {
+    if (DEMO || !adresseDoc || !partage || partage.etat !== 'public') return Promise.resolve(null);
+    var tables = brut.tables.filter(function (t) { return t.tableId && !/^_grist/.test(t.tableId) && !t.summarySourceTable; });
+    return Promise.all(tables.map(function (t) {
+      return anonyme(adresseDoc + '/tables/' + encodeURIComponent(t.tableId) + '/records?limit=1').then(function (r) {
+        if (r.status === 401 || r.status === 403) return [t.tableId, { etat: 'refuse' }];
+        if (!r.ok) return [t.tableId, { etat: 'erreur' }];
+        return r.json().then(function (d) {
+          var rec = (d.records || [])[0];
+          return [t.tableId, { etat: 'lit', lignes: !!rec, colonnes: rec ? Object.keys(rec.fields || {}) : [] }];
+        });
+      }, function () { return [t.tableId, { etat: 'erreur' }]; });
+    })).then(function (l) { var res = {}; l.forEach(function (x) { res[x[0]] = x[1]; }); return res; });
   }
   var ORDRE = ['viewers', 'editors', 'owners'];
   function roleEffectif(u, max) {
@@ -135,7 +166,9 @@
         resume[pr.id] = !e.length ? 'oui' : e.every(function (x) { return x === 'oui'; }) ? 'oui' : e.every(function (x) { return x === 'non'; }) ? 'non' : 'partiel';
       });
       var regles = jeu.ressources.filter(function (r) { return r.tableId === (source ? source.tableId : t.tableId); });
-      return { id: t.id, tableId: t.tableId, synthese: source ? source.tableId : null, colonnes: cols, resume: resume, ressources: regles };
+      var dt = direct && !p.force ? direct[t.tableId] || null : null;
+      if (dt && dt.etat === 'lit' && dt.lignes) cols.forEach(function (c) { c.recuParPublic = dt.colonnes.indexOf(c.colId) >= 0; });
+      return { id: t.id, tableId: t.tableId, synthese: source ? source.tableId : null, colonnes: cols, resume: resume, ressources: regles, direct: dt };
     });
     var copies = {};
     profils.forEach(function (pr) {
@@ -179,7 +212,7 @@
       l.push({ type: 'error', titre: 'Téléchargement complet ouvert au public', texte: 'Un visiteur sans compte peut télécharger le document complet (fichier .grist), avec tout son historique.' });
     }
     if (public_ && p.role === 'editors') l.push({ type: 'error', titre: 'Document public en écriture', texte: 'Le public a le rôle d\'éditeur : toute personne qui a le lien peut modifier les données que les règles ne protègent pas.' });
-    var pub = colonnesOu(a, function (c) { return c.sensible && c.lecture.public.etat !== 'non'; });
+    var pub = colonnesOu(a, function (c) { return c.sensible && (c.lecture.public.etat !== 'non' || c.recuParPublic); });
     if (pub.length && p.etat !== 'prive') {
       l.push({ type: public_ ? 'error' : 'warning', titre: public_ ? 'Colonnes sensibles lisibles par le public' : 'Colonnes sensibles lisibles si le document devient public',
         texte: nomsColonnes(pub) + '. Ajoutez une règle d\'accès qui refuse la lecture au public, ou publiez seulement des totaux dans une table de diffusion (voir la documentation).' });
@@ -188,6 +221,15 @@
     if (lec.length) {
       var n = p.comptes ? p.comptes.viewers : null;
       l.push({ type: 'warning', titre: 'Colonnes sensibles lisibles par les lecteurs', texte: nomsColonnes(lec) + (n !== null && n !== undefined ? '. Le document compte ' + pluriel(n, 'lecteur invité', 'lecteurs invités') + '.' : '.') });
+    }
+    var ecartsT = a.tables.filter(function (t) { return t.direct && t.direct.etat === 'lit' && t.direct.lignes && t.resume.public === 'non'; });
+    var ecartsC = colonnesOu(a, function (c) { return c.recuParPublic && c.lecture.public.etat === 'non'; });
+    var controlees = a.tables.filter(function (t) { return t.direct && t.direct.etat !== 'erreur'; }).length;
+    if (ecartsT.length || ecartsC.length) {
+      l.push({ type: 'error', titre: 'Contrôle direct : le public lit plus que prévu', texte: (ecartsT.length ? 'Tables : ' + ecartsT.map(function (t) { return '<code>' + esc(t.tableId) + '</code>'; }).join(', ') + '. ' : '') +
+        (ecartsC.length ? 'Colonnes : ' + nomsColonnes(ecartsC) + '. ' : '') + 'Le widget les a reçues en interrogeant le document sans compte. Une règle n\'a pas l\'effet attendu : vérifiez-la dans Permissions avancées.' });
+    } else if (controlees) {
+      l.push({ type: 'info', titre: 'Contrôle direct sans écart', texte: pluriel(controlees, 'table interrogée', 'tables interrogées') + ' comme un visiteur sans compte : ce que le public reçoit correspond à l\'analyse.' });
     }
     a.formulaires.forEach(function (f) {
       l.push({ type: 'warning', titre: 'Formulaire publié sur la table ' + f.table, texte: 'Le formulaire « ' + esc(f.titre || f.page) + ' » est ouvert à toute personne qui a son lien. Grist le laisse ajouter des lignes à la table <code>' + esc(f.table) + '</code>, dans toutes ses colonnes, sans tenir compte des règles d\'accès.' });
@@ -232,7 +274,7 @@
     var p = a.partage, c = p.comptes;
     var etatPartage = p.etat === 'public' ? (p.role === 'editors' ? 'Public en écriture' : 'Public en lecture') : p.etat === 'prive' ? 'Réservé aux personnes invitées' : 'Inconnu';
     var tuiles = [
-      ['Partage du document', etatPartage, p.force ? 'indiqué dans les réglages' : p.etat === 'inconnu' ? 'à indiquer dans Réglages' : 'lu dans Grist'],
+      ['Partage du document', etatPartage, p.force ? 'indiqué dans les réglages' : p.etat === 'inconnu' ? 'à indiquer dans Réglages' : p.sonde ? 'constaté comme visiteur sans compte' : 'lu dans Grist'],
       ['Personnes invitées', c ? (c.owners + c.editors + c.viewers) : '–', c ? pluriel(c.owners, 'propriétaire') + ', ' + pluriel(c.editors, 'éditeur') + ', ' + pluriel(c.viewers, 'lecteur') : 'non lu'],
       ['Règles d\'accès', a.jeu.nbRegles, a.jeu.attributs.length ? pluriel(a.jeu.attributs.length, 'attribut d\'utilisateur', 'attributs d\'utilisateur') : 'sur ' + pluriel(a.tables.length, 'table')],
       ['Colonnes sensibles', colonnesOu(a, function (x) { return x.sensible; }).length, pluriel(colonnesOu(a, function (x) { return x.sensible && x.lecture.public.etat !== 'non'; }).length, 'lisible') + ' par le public']
@@ -279,7 +321,8 @@
       h += '<details class="ga-table"' + (ouvert || filtre.vue !== 'tout' || filtre.q ? ' open' : '') + '><summary><span class="ga-table__nom">' + esc(t.tableId) + '</span>' +
         (t.synthese ? ' <span class="fr-badge fr-badge--sm fr-badge--no-icon">synthèse de ' + esc(t.synthese) + '</span>' : '') +
         ' <span class="ga-table__public">Public : ' + ETATS[t.resume.public].libelle.toLowerCase() + '</span>' +
-        ' <span class="ga-table__nb">' + pluriel(t.colonnes.length, 'colonne') + '</span></summary>' +
+        ' <span class="ga-table__nb">' + pluriel(t.colonnes.length, 'colonne') + '</span>' +
+        (t.direct ? ' <span class="ga-table__direct">Contrôle direct : ' + (t.direct.etat === 'refuse' ? 'refusée au public' : t.direct.etat === 'lit' ? (t.direct.lignes ? 'le public reçoit des lignes' : 'aucune ligne reçue') : 'sans réponse') + '</span>' : '') + '</summary>' +
         '<div class="fr-table fr-table--sm fr-table--no-caption ga-grille"><div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content"><table id="' + idt + '">' +
         '<caption>Lecture des colonnes de ' + esc(t.tableId) + '</caption><thead><tr><th scope="col">Colonne</th><th scope="col">Marque</th>' +
         pr.map(function (p) { return '<th scope="col">' + esc(p.libelle) + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -289,7 +332,7 @@
             (c.libelle !== c.colId ? ' <code class="ga-col__id">' + esc(c.colId) + '</code>' : '') + (c.formule ? ' <span class="ga-col__formule">formule</span>' : '') + '</th>' +
             '<td><div class="fr-checkbox-group fr-checkbox-group--sm"><input type="checkbox" id="' + esc(idc) + '" data-sensible="' + esc(t.tableId) + '|' + esc(c.colId) + '"' + (c.sensible ? ' checked' : '') + '>' +
             '<label class="fr-label" for="' + esc(idc) + '">Sensible<span class="fr-sr-only"> : ' + esc(c.libelle) + '</span>' + (c.suggestion ? '<span class="fr-hint-text ga-suggestion">à examiner</span>' : '') + '</label></div></td>' +
-            pr.map(function (p) { return '<td>' + pastille(c.lecture[p.id], p) + '</td>'; }).join('') + '</tr>';
+            pr.map(function (p) { return '<td>' + pastille(c.lecture[p.id], p) + (p.id === 'public' && c.recuParPublic ? '<span class="ga-raison ga-recu">reçue en direct</span>' : '') + '</td>'; }).join('') + '</tr>';
         }).join('') + '</tbody></table></div></div></div></div>' +
         (t.synthese ? '<p class="fr-text--xs ga-note">Table de synthèse : elle suit les règles de sa table source au niveau de la table. Vérifiez-la avec « Voir en tant que ».</p>' : '') +
         vueReglesTable(t) + '</details>';
