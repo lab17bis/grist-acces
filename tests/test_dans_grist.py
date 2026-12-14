@@ -1,0 +1,130 @@
+"""Tests de grist-acces : démonstration hors Grist, puis « dans Grist » avec une API simulée (tests/grist-mock.js).
+Lancer un serveur à la racine du dépôt (python3 -m http.server PORT), puis : PORT=… python3 tests/test_dans_grist.py"""
+import os, sys, json
+from playwright.sync_api import sync_playwright
+PORT = os.environ.get('PORT', '8795')
+ok = ko = 0
+def verifier(nom, cond):
+    global ok, ko
+    print(('OK   ' if cond else 'ÉCHEC ') + nom); ok += bool(cond); ko += (not cond)
+
+def col(**k): return k
+def meta_tables(regles, ressources, sections=None, vues=None):
+    """Tables de métadonnées ajoutées au document simulé (lues par fetchTable comme les autres)."""
+    t = {
+        '_grist_ACLResources': {'colonnes': {'tableId': {}, 'colIds': {}}, 'lignes': ressources},
+        '_grist_ACLRules': {'colonnes': {'resource': {}, 'aclFormula': {}, 'permissionsText': {}, 'rulePos': {}, 'memo': {}, 'userAttributes': {}}, 'lignes': regles},
+        '_grist_Views': {'colonnes': {'name': {}}, 'lignes': vues or [{'id': 1, 'name': 'Accès'}]},
+        '_grist_Views_section': {'colonnes': {'parentId': {}, 'tableRef': {}, 'parentKey': {}, 'title': {}, 'options': {}, 'shareOptions': {}}, 'lignes': sections or []},
+    }
+    return t
+
+DOC = {
+    'Agents': {'colonnes': {'Nom': {'type': 'Text'}, 'Courriel': {'type': 'Text'}, 'Service': {'type': 'Text'}}, 'lignes': [{'id': 1, 'Nom': 'A', 'Courriel': 'a@exemple.fr', 'Service': 'S1'}]},
+    'Budget': {'colonnes': {'Ligne': {'type': 'Text'}, 'Montant': {'type': 'Numeric'}}, 'lignes': [{'id': 1, 'Ligne': 'L1', 'Montant': 10}]},
+}
+REGLES = [{'id': 1, 'resource': 2, 'aclFormula': 'user.Access != OWNER', 'permissionsText': '-R', 'rulePos': 1, 'memo': 'Budget réservé', 'userAttributes': ''}]
+RESSOURCES = [{'id': 1, 'tableId': '*', 'colIds': '*'}, {'id': 2, 'tableId': 'Budget', 'colIds': '*'}]
+ACCES_PUBLIC = {'maxInheritedRole': 'owners', 'users': [
+    {'id': 1, 'email': 'proprietaire@exemple.fr', 'name': 'P', 'access': 'owners', 'parentAccess': None},
+    {'id': 2, 'email': 'lecteur@exemple.fr', 'name': 'L', 'access': 'viewers', 'parentAccess': None},
+    {'id': 3, 'email': 'membre@exemple.fr', 'name': 'M', 'access': None, 'parentAccess': 'editors'},
+    {'id': 4, 'email': 'everyone@getgrist.com', 'name': 'Public', 'access': 'viewers', 'parentAccess': None}]}
+
+def ouvrir(b, mock, acces, erreurs):
+    pg = b.new_page(viewport={'width': 1280, 'height': 900})
+    pg.on('pageerror', lambda e: erreurs.append(str(e)))
+    mockjs = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'grist-mock.js')).read()
+    pg.route('https://docs.getgrist.com/grist-plugin-api.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=mockjs))
+    if acces is None:
+        pg.route('https://grist.test/**', lambda r: r.fulfill(status=403, body='{}'))
+    else:
+        pg.route('https://grist.test/api/docs/doc-test/access**', lambda r: r.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body=json.dumps(acces)))
+    pg.goto(f'http://localhost:{PORT}/tests/hote.html')
+    pg.evaluate('m => { window.MOCK = m; charger(); }', mock)
+    return pg, pg.frame_locator('#w')
+
+def mock(tables, options=None):
+    t = dict(DOC); t.update(tables)
+    return {'tables': json.loads(json.dumps(t)), 'table': 'Agents', 'options': options or {}, 'utilisateur': {'email': 'p@exemple.fr', 'nom': 'P'}}
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get('CHROME') or None, args=['--no-sandbox'])
+    erreurs = []
+
+    # --- Démonstration hors Grist
+    pg = b.new_page(viewport={'width': 1280, 'height': 900})
+    pg.on('pageerror', lambda e: erreurs.append(str(e)))
+    pg.route('https://docs.getgrist.com/**', lambda r: r.fulfill(status=200, body='', content_type='application/javascript'))
+    pg.goto(f'http://localhost:{PORT}/')
+    pg.locator('.ga-alertes').wait_for()
+    titres = pg.locator('.ga-alertes .fr-alert__title').all_inner_texts()
+    verifier('démo : alerte colonne sensible publique', 'Colonnes sensibles lisibles par le public' in titres)
+    verifier('démo : alerte formulaire publié', any('Formulaire publié' in t for t in titres))
+    verifier('démo : 4 tables, 4 profils', pg.locator('details.ga-table').count() == 4 and pg.locator('details.ga-table').first.locator('thead th').count() == 6)
+    pg.select_option('#ga-vue', 'sensibles')
+    verifier('démo : filtre colonnes sensibles', pg.locator('.ga-grille tbody tr').count() == 6)
+    pg.select_option('#ga-vue', 'tout')
+    # Marquer Projets.Nom : nouvelle colonne sensible publique (en partie)
+    pg.locator('label[for="ga-s-1-Nom"]').click()
+    verifier('démo : marque prise en compte', 'Projets.Nom' in pg.locator('.ga-alertes').inner_text())
+    # Démarquer Budget_demande et Nom : plus d'alerte publique
+    pg.locator('label[for="ga-s-1-Nom"]').click(); pg.locator('label[for="ga-s-1-Budget_demande"]').click()
+    titres = pg.locator('.ga-alertes .fr-alert__title').all_inner_texts()
+    verifier('démo : plus d\'alerte publique après démarquage', 'Colonnes sensibles lisibles par le public' not in titres)
+    # Réglages : document réservé
+    pg.locator('.cl-barre .cl-onglets label', has_text='Réglages').click()
+    pg.locator('label[for=rg-partage-prive]').click(); pg.get_by_role('button', name='Enregistrer').click()
+    pg.locator('.cl-barre .cl-onglets label', has_text='Aperçu').click()
+    verifier('démo : partage réservé, public ne lit rien', 'Réservé aux personnes invitées' in pg.locator('.ga-tuiles').inner_text() and pg.locator('.ga-grille tbody tr td:last-child .ga-etat--success').count() == 0)
+    pg.close()
+
+    # --- Dans Grist : document public, règle sur Budget
+    m = mock(meta_tables(REGLES, RESSOURCES, sections=[
+        {'id': 1, 'parentId': 1, 'tableRef': 1, 'parentKey': 'custom', 'title': 'Tableau', 'options': json.dumps({'customView': json.dumps({'url': 'https://w.exemple.fr/x/', 'access': 'read table'})}), 'shareOptions': ''},
+        {'id': 2, 'parentId': 1, 'tableRef': 2, 'parentKey': 'form', 'title': 'Saisie', 'options': '{}', 'shareOptions': json.dumps({'publish': True, 'form': True})}]),
+        {'sensibles': {'Agents': ['Courriel'], 'Budget': ['Montant']}})
+    pg, f = ouvrir(b, m, ACCES_PUBLIC, erreurs)
+    f.locator('.ga-alertes').wait_for()
+    tuiles = f.locator('.ga-tuiles').inner_text()
+    verifier('grist : partage public lu', 'Public en lecture' in tuiles)
+    verifier('grist : rôles comptés, rôle hérité compris', '1 propriétaire, 1 éditeur, 1 lecteur' in tuiles)
+    page = f.locator('body').inner_text()
+    verifier('grist : aucune adresse affichée', '@exemple.fr' not in page and 'everyone@' not in page)
+    titres = f.locator('.ga-alertes .fr-alert__title').all_inner_texts()
+    alertes = f.locator('.ga-alertes').inner_text()
+    verifier('grist : Agents.Courriel public signalé, Budget.Montant non', 'Agents.Courriel' in alertes and 'Budget.Montant' not in alertes.split('lecteurs')[0])
+    verifier('grist : formulaire publié signalé', any('Formulaire publié sur la table Budget' in t for t in titres))
+    verifier('grist : widget listé', 'w.exemple.fr' in f.locator('body').inner_text())
+    lignes = f.locator('#ga-t2 tbody tr')
+    verifier('grist : Budget lisible par les seuls propriétaires', lignes.first.locator('td').nth(1).locator('.ga-etat--success').count() == 1 and lignes.first.locator('td').nth(3).locator('.ga-etat--neutre').count() == 1 and lignes.first.locator('td').nth(4).locator('.ga-etat--neutre').count() == 1)
+    # Marque enregistrée dans les options de la vue
+    f.locator('label[for="ga-s-1-Nom"]').click()
+    pg.wait_for_function("window.MOCK.options && window.MOCK.options.sensibles.Agents.length === 2")
+    verifier('grist : marque enregistrée', pg.evaluate('window.MOCK.options.sensibles.Agents') == ['Courriel', 'Nom'])
+    verifier('grist : accès complet demandé', pg.evaluate('window.MOCK.ready.requiredAccess') == 'full')
+    pg.close()
+
+    # --- Partage illisible : hypothèse publique, réglage manuel
+    pg, f = ouvrir(b, mock(meta_tables(REGLES, RESSOURCES)), None, erreurs)
+    f.locator('.ga-alertes').wait_for()
+    verifier('grist : partage inconnu signalé', 'Partage du document inconnu' in f.locator('.ga-alertes').inner_text())
+    verifier('grist : colonne Public en hypothèse', 'hypothèse' in f.locator('#ga-contenu').inner_text())
+    pg.close()
+
+    # --- Personne non propriétaire : règles invisibles
+    pg, f = ouvrir(b, mock(meta_tables([], [])), ACCES_PUBLIC, erreurs)
+    f.locator('.ga-alertes').wait_for()
+    verifier('grist : non propriétaire averti', 'réservée aux propriétaires' in f.locator('.ga-alertes').inner_text() and f.locator('details.ga-table').count() == 0)
+    pg.close()
+
+    # --- Document public sans aucune règle
+    pg, f = ouvrir(b, mock(meta_tables([], [{'id': 1, 'tableId': '', 'colIds': ''}])), ACCES_PUBLIC, erreurs)
+    f.locator('.ga-alertes').wait_for()
+    verifier('grist : public sans règle = alerte téléchargement', 'Document public sans règle' in f.locator('.ga-alertes').inner_text())
+    pg.close()
+
+    verifier('aucune erreur JavaScript', not erreurs)
+    if erreurs: print(erreurs)
+    b.close()
+print(f'{ok} réussis, {ko} échoués'); sys.exit(1 if ko else 0)

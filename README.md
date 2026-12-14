@@ -1,0 +1,105 @@
+# grist-acces
+
+> **Widget pour Grist, au Système de design de l'État (DSFR).** Il montre qui peut lire chaque colonne d'un document Grist : propriétaires, éditeurs, lecteurs et public sans compte. Il alerte quand une colonne que vous marquez sensible est lisible par le public ou par les lecteurs, quand le document public peut être téléchargé en entier, et quand un formulaire publié ouvre une table à tous.
+
+**Lecture seule** : le widget ne crée, ne modifie et ne supprime aucune règle d'accès. Il décrit ce que Grist applique ; c'est à vous de corriger dans *Permissions avancées*. Tout se règle dans Grist, sans toucher au code. Le dépôt ne contient que le code : aucune donnée réelle.
+
+Démonstration avec un document fictif (rien n'est enregistré) : <https://lab17bis.github.io/grist-acces/v1/>
+
+## À quoi ça sert
+
+Un document Grist partagé publiquement est lisible **en entier** par toute personne qui a son lien, quelles que soient les pages et les widgets qu'on lui montre. Masquer une colonne dans une vue, ou un bouton de téléchargement dans un widget, ne protège rien : seules les **règles d'accès** de Grist filtrent les données avant qu'elles quittent le serveur. Ce widget rend ces règles lisibles.
+
+| Zone | Ce qu'elle montre |
+| --- | --- |
+| **Synthèse** | Le partage du document (public en lecture, public en écriture, réservé aux personnes invitées), le nombre de personnes par rôle, le nombre de règles, les colonnes sensibles et combien sont lisibles par le public |
+| **Alertes** | Colonnes sensibles lisibles par le public ou par les lecteurs ; document public sans règle ; téléchargement complet ouvert au public ; document public en écriture ; formulaires publiés ; règles que le widget n'a pas su lire ; colonnes qui semblent sensibles sans être marquées |
+| **Lecture par colonne** | Pour chaque table et chaque colonne : *Lit*, *Ne lit pas* ou *En partie*, pour chacun des quatre profils, avec la règle qui décide. Filtres : colonnes sensibles, lisibles par le public, à examiner ; recherche |
+| **Règles par table** | Les règles propres à chaque table, dans l'ordre où Grist les applique, traduites en clair |
+| **Widgets et formulaires** | Chaque widget personnalisé (page, adresse, table, accès demandé) et ce qu'il peut montrer au public ; chaque formulaire publié |
+
+*En partie* signifie que la règle dépend de la ligne (condition sur `rec`), de la personne (courriel précis, attribut d'utilisateur) ou d'une formule que le widget ne sait pas lire. Les états ne reposent jamais sur la couleur seule : chaque case porte un symbole et un texte.
+
+## Le brancher en 3 minutes
+
+1. **Être propriétaire du document.** Grist ne montre les règles d'accès qu'aux propriétaires : pour toute autre personne, le widget affiche seulement un message.
+2. **Ajouter le widget** sur une page à part : *Ajouter › Ajouter un widget à la page › Personnalisé*, sur n'importe quelle table. Dans le panneau de droite, choisissez *URL personnalisée*, saisissez `https://lab17bis.github.io/grist-acces/v1/` et donnez l'**accès complet au document** (pour lire les règles, les pages et les widgets).
+3. **Marquer les colonnes sensibles** : cochez *Sensible* dans le tableau (données personnelles, montants, notes internes…). Le widget signale aussi les colonnes dont le nom évoque une donnée sensible ; il ne les marque pas à votre place.
+
+Placez cette page dans un document où elle n'est visible que des propriétaires, ou cachez-la aux autres par une règle : elle décrit les failles possibles du document.
+
+## Le régler
+
+*Réglages* (en bas du widget, ou dans le panneau de Grist) :
+
+- **Partage du document** : par défaut, le widget lit le partage dans Grist. S'il n'y arrive pas (serveur Grist qui refuse la demande), indiquez-le : *partagé publiquement en lecture* ou *réservé aux personnes invitées*. Tant que le partage est inconnu, la colonne *Public* montre ce que lirait un visiteur si le document était public.
+- **Signaler les colonnes qui semblent sensibles** : suggestions d'après le nom des colonnes (courriel, téléphone, adresse, montants, commentaires internes…).
+- **En-tête et pied** et **Publication** : les mêmes onglets que les autres widgets de la famille. Le widget n'a pas de page publique.
+
+Les colonnes marquées et les réglages sont enregistrés avec la vue, dans le document. Ils ne modifient ni les tables ni les règles.
+
+## Protéger une colonne : la méthode qui fonctionne
+
+1. **Refuser la lecture par une règle.** *Permissions avancées › Ajouter des règles de table* (ou de colonnes), condition par exemple `user.Access != OWNER` ou `not user.IsLoggedIn`, permission *Lecture* refusée.
+2. **Publier des totaux sans le détail.** Pour montrer au public un montant global sans ouvrir les lignes, créez une **table de diffusion** dont les colonnes sont des formules (par exemple `SUM(Budget.all.Engage)`), fermez la table détaillée au public et laissez la table de diffusion lisible. Grist calcule les formules sur toutes les données ; le public ne reçoit que le résultat.
+3. **Vérifier** : *Permissions avancées › Voir en tant que* un lecteur, puis en navigation privée pour le public. Relancez le widget (*Actualiser*).
+
+Quand un visiteur ne peut pas lire toutes les données, Grist lui refuse aussi le téléchargement du document complet.
+
+## Fonctionnement et sécurité
+
+- Le widget lit les tables internes de Grist : tables et colonnes, règles d'accès (`_grist_ACLResources`, `_grist_ACLRules`), pages et sections. Il n'écrit que ses propres options.
+- **Partage** : il interroge l'API du document (`/access`) avec le jeton temporaire que Grist donne au widget, en lecture seule. Il ne garde que le rôle du public et le **nombre** de personnes par rôle : aucune adresse n'est affichée ni enregistrée.
+- Aucune donnée ne quitte le document : pas de service extérieur, pas de statistiques de visite.
+- **Comment il lit les règles** : comme Grist, règle par règle, des règles de colonnes aux règles de table puis aux règles par défaut ; la première règle qui s'applique décide. Sans règle, le rôle donne la lecture. Les profils types : propriétaire, éditeur, lecteur (connectés), et visiteur anonyme (`anon@getgrist.com`, non connecté, avec le rôle du partage public).
+
+## Limites
+
+- **Analyse indicative.** Elle repère ce qui est ouvert ; elle ne garantit pas ce qui est fermé. Seul Grist applique les règles : contrôlez avec *Voir en tant que*.
+- Les conditions comprises : rôle (`user.Access`), courriel, nom, connexion (`user.IsLoggedIn`), comparaisons, `and`, `or`, `not`, `in`, listes, `lower()`. Une condition sur la ligne, sur une personne précise ou sur un attribut d'utilisateur donne *En partie*. Une formule plus complexe est signalée comme non interprétée.
+- Les tables de synthèse suivent les règles de leur table source au niveau de la table ; leurs colonnes sont analysées sans les règles de colonnes de la source.
+- Les règles d'écriture (création, modification, suppression) sont affichées dans la liste des règles, mais l'analyse porte sur la lecture.
+- Aucun audit RGAA n'a été mené.
+
+## Version stable et version en cours
+
+Dans Grist, utilisez l'adresse de la **version stable** : `https://lab17bis.github.io/grist-acces/v1/`. Elle ne change que pour corriger un défaut, sans toucher aux réglages. Une évolution qui les modifie paraît sous une nouvelle adresse (`v2/`).
+
+L'adresse sans numéro (`https://lab17bis.github.io/grist-acces/`) suit la version en cours de développement. Elle sert à essayer les nouveautés ; ne l'utilisez pas pour un document en service.
+
+Pour figer une nouvelle version stable après des tests réussis : `sh outils/figer-version.sh 1`, puis publiez le dépôt.
+
+Tests : `node tests/test_analyse.js` (moteur d'analyse), puis, avec un serveur à la racine du dépôt (`python3 -m http.server 8795`), `PORT=8795 python3 tests/test_dans_grist.py` (démonstration et API Grist simulée).
+
+## Données partagées avec les autres outils
+
+Ce que fait cet outil : il ne crée aucune table et n'en modifie aucune. Il s'installe sur n'importe quelle table et analyse tout le document, y compris les tables des autres outils de la famille.
+
+## Autres outils de la même famille
+
+- [grist-questionnaire](https://github.com/lab17bis/grist-questionnaire) : questionnaires au DSFR avec logique conditionnelle.
+- [grist-catalogue](https://github.com/lab17bis/grist-catalogue) : catalogue public de fiches au DSFR.
+- [grist-graphique](https://github.com/lab17bis/grist-graphique) : tableaux de bord et graphiques au DSFR.
+- [grist-projet](https://github.com/lab17bis/grist-projet) : espace d'équipe pour gérer des projets.
+- [grist-reunion](https://github.com/lab17bis/grist-reunion) : réunions : ordre du jour, séance, compte rendu et suivi des actions.
+- [grist-management](https://github.com/lab17bis/grist-management) : écran de management visuel d'équipe.
+- [grist-consultation](https://github.com/lab17bis/grist-consultation) : consultations : boîte à idées, valorisation des réalisations, votes et suites données.
+- [grist-annuaire](https://github.com/lab17bis/grist-annuaire) : annuaire des personnes et des structures d'un document.
+- [grist-carte](https://github.com/lab17bis/grist-carte) : carte interactive des lignes d'une table.
+- [grist-graphe](https://github.com/lab17bis/grist-graphe) : cartographie des acteurs et de leurs liens.
+
+## Écosystème
+
+- **[Grist](https://grist.numerique.gouv.fr)** : tableur-base de données libre ([gristlabs/grist-core](https://github.com/gristlabs/grist-core)), proposé aux agents publics par la [DINUM](https://www.numerique.gouv.fr/) dans [La Suite numérique](https://lasuite.numerique.gouv.fr/). Documentation des règles d'accès : [support.getgrist.com/access-rules](https://support.getgrist.com/access-rules/).
+- **[Système de design de l'État (DSFR)](https://www.systeme-de-design.gouv.fr/)** ([GouvernementFR/dsfr](https://github.com/GouvernementFR/dsfr)). Son usage est réservé aux sites des services de l'État.
+- **[Communauté Grist francophone](https://forum.grist.libre.sh/)**.
+
+## Mots-clés
+
+Grist, widget Grist, règles d'accès, permissions avancées, droits d'accès, audit, contrôle d'accès, données personnelles, RGPD, protection des données, partage public, document public, formulaire publié, DSFR, Système de design de l'État, La Suite numérique, DINUM, service public, logiciel libre.
+
+## Licence
+
+Code sous licence MIT (voir `LICENSE`). Le DSFR embarqué dans `vendor/dsfr/` conserve sa propre licence. Réutilisation, adaptation et contributions bienvenues.
+
+Conçu par le Lab 17 bis, laboratoire d'innovation publique de l'académie de Reims. Contact : <lab17bis@ac-reims.fr>
