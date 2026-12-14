@@ -75,7 +75,13 @@
       return fetch(t.baseUrl + '/access?auth=' + encodeURIComponent(t.token)).then(function (r) {
         if (!r.ok) throw new Error('réponse ' + r.status);
         return r.json();
-      }).then(lireAcces).catch(function () { return sonderPublic(t.baseUrl); });
+      }).then(function (d) {
+        // Certains serveurs ignorent le jeton sur cette adresse et répondent comme à un visiteur :
+        // liste vide pour un document public. Une liste sans propriétaire n'est pas fiable.
+        var res = lireAcces(d);
+        if (!res.comptes.owners) throw new Error('liste des accès incomplète');
+        return res;
+      }).catch(function () { return sonderPublic(t.baseUrl); });
     }).catch(function (err) { return { etat: 'inconnu', erreur: String((err && err.message) || err) }; });
   }
   function anonyme(url) { return fetch(url, { credentials: 'omit', cache: 'no-store' }); }

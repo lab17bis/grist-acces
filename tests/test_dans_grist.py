@@ -118,7 +118,7 @@ with sync_playwright() as p:
     def serveur(budget_ouvert):
         def h(r):
             u = r.request.url; cors = {'Access-Control-Allow-Origin': '*'}
-            if '/access' in u: return r.fulfill(status=403, headers=cors, body='{}')
+            if '/access' in u: return r.fulfill(status=200, content_type='application/json', headers=cors, body=json.dumps({'maxInheritedRole': 'owners', 'users': []}))
             if u.endswith('/api/docs/doc-test'): return r.fulfill(status=200, content_type='application/json', headers=cors, body=json.dumps({'id': 'doc-test', 'access': 'viewers'}))
             if '/tables/Agents/records' in u: return r.fulfill(status=200, content_type='application/json', headers=cors, body=json.dumps({'records': [{'id': 1, 'fields': {'Nom': 'A', 'Courriel': 'a@exemple.fr', 'Service': 'S1'}}]}))
             if '/tables/Budget/records' in u:
