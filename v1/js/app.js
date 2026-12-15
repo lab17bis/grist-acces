@@ -529,7 +529,7 @@
   }
   function monterCoque() {
     if (configLab || !zoneConfig || !window.ConfigLab) return;
-    pageEditee = JSON.parse(JSON.stringify(options.page || { marque: '', titre: 'Accès aux données', pied: { accessibilite: '' } }));
+    pageEditee = JSON.parse(JSON.stringify(options.page || { marque: 'République\nfrançaise', titre: 'Accès aux données', pied: { accessibilite: '' } }));
     configLab = window.ConfigLab.monter(zoneConfig, {
       nom: 'Widget accès',
       outil: 'grist-acces',

@@ -2,6 +2,9 @@
 
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
+## 2026-12-15 (bloc-marque par défaut)
+- Bloc-marque « République française » affiché par défaut dès l'installation (en-tête et pied de page). Il se modifie ou se retire dans *En-tête et pied*. Un bloc-marque déjà vidé volontairement reste vide.
+
 ## 2026-12-15 (tables reconnues)
 - Les tables `Budgets` et `Budget_lignes` de grist-budget sont reconnues à leurs colonnes : badge « reconnue : grist-budget », colonnes réservées signalées, plus de suggestion « à examiner » pour elles.
 - Nouvelles alertes : table de budget sans règle d'accès (erreur si le document est public), colonnes réservées lisibles par le public, ou par tous les lecteurs au lieu de la seule équipe du budget. Avec les règles installées par grist-budget, aucune alerte.
