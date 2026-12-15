@@ -2,6 +2,11 @@
 
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
+## 2026-12-15 (tables reconnues)
+- Les tables `Budgets` et `Budget_lignes` de grist-budget sont reconnues à leurs colonnes : badge « reconnue : grist-budget », colonnes réservées signalées, plus de suggestion « à examiner » pour elles.
+- Nouvelles alertes : table de budget sans règle d'accès (erreur si le document est public), colonnes réservées lisibles par le public, ou par tous les lecteurs au lieu de la seule équipe du budget. Avec les règles installées par grist-budget, aucune alerte.
+- Liste déclarative des tables connues (`js/tables-connues.js`), à compléter pour d'autres outils.
+
 ## 2026-12-14 (gérer les accès)
 - Nouvelle zone « Gérer les accès » : suggestions tirées des colonnes sensibles, restriction d'une table ou de colonnes pour un profil (public, lecteurs et public, éditeurs, tous sauf les propriétaires) et des permissions choisies, sans formule à écrire.
 - Aperçu de l'effet avant toute écriture, confirmation, puis vérification après rechargement.

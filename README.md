@@ -100,6 +100,17 @@ Pour figer une nouvelle version stable après des tests réussis : `sh outils/fi
 
 Tests : `node tests/test_analyse.js` (moteur d'analyse) et `node tests/test_gestion.js` (préparation des règles), puis, avec un serveur à la racine du dépôt (`python3 -m http.server 8795`), `PORT=8795 python3 tests/test_dans_grist.py` (démonstration et API Grist simulée).
 
+## Tables reconnues des autres outils
+
+Certaines tables posées par d'autres outils de la famille sont reconnues à leurs colonnes (pas seulement à leur nom) : leurs colonnes réservées sont connues sans avoir à les marquer, et des alertes propres s'ajoutent.
+
+| Outil | Table | Colonnes réservées | Alertes |
+| --- | --- | --- | --- |
+| grist-budget | `Budget_lignes` | toutes | table sans règle ; colonne lisible par le public ; colonne lisible par tous les lecteurs (au lieu de la seule équipe du budget) |
+| grist-budget | `Budgets` | toutes sauf les colonnes qu'un budget communiqué montre (intitulé, projet, volet, exercice, communication, message et montants publics) | mêmes alertes |
+
+Une colonne lisible « en partie » (selon la ligne, par exemple par l'équipe d'un budget) ne déclenche pas d'alerte. La liste est déclarative (`js/tables-connues.js`) : pour reconnaître un autre outil, ajoutez une entrée.
+
 ## Données partagées avec les autres outils
 
 Ce que fait cet outil : il ne modifie aucune table. Il s'installe sur n'importe quelle table et analyse tout le document, y compris les tables des autres outils de la famille. Il ne crée une table (`Totaux_<table>`) que si vous lui demandez de publier des totaux.

@@ -171,6 +171,8 @@
         return { colId: c.colId, libelle: c.label || c.colId, formule: !!c.isFormula, type: c.type || '', lecture: lec,
           sensible: estSensible(t.tableId, c.colId), suggestion: options.suggestions && !estSensible(t.tableId, c.colId) && A.semblesSensible(c.colId, c.label) };
       });
+      var conn = window.TablesConnues ? window.TablesConnues.reconnaitre([{ tableId: t.tableId, colonnes: cols }])[t.tableId] : null;
+      if (conn) cols.forEach(function (c) { c.reservee = conn.reservees.indexOf(c.colId) >= 0; if (c.reservee) c.suggestion = false; });
       var resume = {};
       profils.forEach(function (pr) {
         var e = cols.map(function (c) { return c.lecture[pr.id].etat; });
@@ -179,7 +181,7 @@
       var regles = jeu.ressources.filter(function (r) { return r.tableId === (source ? source.tableId : t.tableId); });
       var dt = direct && !p.force ? direct[t.tableId] || null : null;
       if (dt && dt.etat === 'lit' && dt.lignes) cols.forEach(function (c) { c.recuParPublic = dt.colonnes.indexOf(c.colId) >= 0; });
-      return { id: t.id, tableId: t.tableId, synthese: source ? source.tableId : null, colonnes: cols, resume: resume, ressources: regles, direct: dt };
+      return { id: t.id, tableId: t.tableId, synthese: source ? source.tableId : null, connue: conn ? conn.connue : null, colonnes: cols, resume: resume, ressources: regles, direct: dt };
     });
     var copies = {};
     profils.forEach(function (pr) {
@@ -245,6 +247,7 @@
     a.formulaires.forEach(function (f) {
       l.push({ type: 'warning', titre: 'Formulaire publié sur la table ' + f.table, texte: 'Le formulaire « ' + esc(f.titre || f.page) + ' » est ouvert à toute personne qui a son lien. Grist le laisse ajouter des lignes à la table <code>' + esc(f.table) + '</code>, dans toutes ses colonnes, sans tenir compte des règles d\'accès.' });
     });
+    if (window.TablesConnues) l = l.concat(window.TablesConnues.alertes(a, esc));
     var contournables = colonnesOu(a, function (c) { return c.lecture.editeur.raisons.indexOf('structure') >= 0; });
     if (a.structureEditeurs && contournables.length) l.push({ type: 'warning', titre: 'Les éditeurs peuvent contourner les règles', texte: 'Grist laisse les éditeurs modifier la structure du document (tables, colonnes, formules) : ils peuvent ainsi lire ' + nomsColonnes(contournables) + ', que les règles leur refusent. Retirez-leur ce droit dans <a href="#ga-gerer">Gérer les accès</a>.' });
     if (a.jeu.nbIncomprises) l.push({ type: 'info', titre: pluriel(a.jeu.nbIncomprises, 'règle non interprétée', 'règles non interprétées'), texte: 'Leur condition dépasse ce que le widget sait lire : les colonnes concernées sont notées « En partie ». Vérifiez-les avec « Voir en tant que ».' });
@@ -334,6 +337,7 @@
       var idt = 'ga-t' + t.id;
       h += '<details class="ga-table"' + (ouvert || filtre.vue !== 'tout' || filtre.q ? ' open' : '') + '><summary><span class="ga-table__nom">' + esc(t.tableId) + '</span>' +
         (t.synthese ? ' <span class="fr-badge fr-badge--sm fr-badge--no-icon">synthèse de ' + esc(t.synthese) + '</span>' : '') +
+        (t.connue ? ' <span class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon">reconnue : ' + esc(t.connue.outil) + '</span>' : '') +
         ' <span class="ga-table__public">Public : ' + ETATS[t.resume.public].libelle.toLowerCase() + '</span>' +
         ' <span class="ga-table__nb">' + pluriel(t.colonnes.length, 'colonne') + '</span>' +
         (t.direct ? ' <span class="ga-table__direct">Contrôle direct : ' + (t.direct.etat === 'refuse' ? 'refusée au public' : t.direct.etat === 'lit' ? (t.direct.lignes ? 'le public reçoit des lignes' : 'aucune ligne reçue') : 'sans réponse') + '</span>' : '') + '</summary>' +
@@ -343,7 +347,7 @@
         cols.map(function (c) {
           var idc = 'ga-s-' + t.id + '-' + c.colId;
           return '<tr' + (c.sensible ? ' class="ga-ligne--sensible"' : '') + '><th scope="row"><span class="ga-col__libelle">' + esc(c.libelle) + '</span>' +
-            (c.libelle !== c.colId ? ' <code class="ga-col__id">' + esc(c.colId) + '</code>' : '') + (c.formule ? ' <span class="ga-col__formule">formule</span>' : '') + '</th>' +
+            (c.libelle !== c.colId ? ' <code class="ga-col__id">' + esc(c.colId) + '</code>' : '') + (c.formule ? ' <span class="ga-col__formule">formule</span>' : '') + (c.reservee ? ' <span class="ga-col__formule">réservée à ' + esc(t.connue.equipe) + '</span>' : '') + '</th>' +
             '<td><div class="fr-checkbox-group fr-checkbox-group--sm"><input type="checkbox" id="' + esc(idc) + '" data-sensible="' + esc(t.tableId) + '|' + esc(c.colId) + '"' + (c.sensible ? ' checked' : '') + '>' +
             '<label class="fr-label" for="' + esc(idc) + '">Sensible<span class="fr-sr-only"> : ' + esc(c.libelle) + '</span>' + (c.suggestion ? '<span class="fr-hint-text ga-suggestion">à examiner</span>' : '') + '</label></div></td>' +
             pr.map(function (p) { return '<td>' + pastille(c.lecture[p.id], p) + (p.id === 'public' && c.recuParPublic ? '<span class="ga-raison ga-recu">reçue en direct</span>' : '') + '</td>'; }).join('') + '</tr>';

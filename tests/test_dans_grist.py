@@ -200,6 +200,31 @@ with sync_playwright() as p:
     verifier('grist : public sans règle = alerte téléchargement', 'Document public sans règle' in f.locator('.ga-alertes').inner_text())
     pg.close()
 
+    # --- Tables de grist-budget reconnues : sans règle, alerte ; avec les règles de grist-budget, aucune alerte propre
+    BUDGET = {
+        'Budgets': {'colonnes': {c: {'type': 'Text'} for c in ['Intitule', 'Exercice', 'Montant_alloue', 'Communication', 'Notes', 'Acces', 'Config_budget']}, 'lignes': [{'id': 1, 'Intitule': 'B1'}]},
+        'Budget_lignes': {'colonnes': {c: {'type': 'Text'} for c in ['Budget', 'Libelle', 'Montant_prevu', 'Acces']}, 'lignes': [{'id': 1, 'Libelle': 'L1'}]}}
+    t = meta_tables([], [{'id': 1, 'tableId': '', 'colIds': ''}]); t.update(BUDGET)
+    pg, f = ouvrir(b, mock(t), ACCES_PUBLIC, erreurs)
+    f.locator('.ga-alertes').wait_for()
+    al = f.locator('.ga-alertes').inner_text()
+    verifier('budget : tables reconnues sans règle signalées', 'Détail des budgets (grist-budget) sans règle' in al and 'Budgets (grist-budget) sans règle' in al)
+    verifier('budget : badge « reconnue »', f.locator('details.ga-table', has_text='Budget_lignes').locator('.fr-badge', has_text='grist-budget').count() == 1)
+    verifier('budget : montants non proposés « à examiner »', f.locator('details.ga-table', has_text='Budget_lignes').locator('.ga-suggestion').count() == 0)
+    pg.close()
+    regles_b = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'regles-budget.json')))
+    res, reg = [{'id': 1, 'tableId': '', 'colIds': ''}], []
+    for i, r in enumerate(regles_b):
+        rid = next((x['id'] for x in res if x['tableId'] == r['table'] and x['colIds'] == r['cols']), None)
+        if rid is None: rid = len(res) + 1; res.append({'id': rid, 'tableId': r['table'], 'colIds': r['cols']})
+        reg.append({'id': i + 1, 'resource': rid, 'aclFormula': r['formule'], 'permissionsText': r['droits'], 'rulePos': i + 1, 'memo': '', 'userAttributes': ''})
+    t = meta_tables(reg, res); t.update(BUDGET)
+    pg, f = ouvrir(b, mock(t), ACCES_PUBLIC, erreurs)
+    f.locator('.ga-alertes').wait_for()
+    al = f.locator('.ga-alertes').inner_text()
+    verifier('budget : règles de grist-budget installées, aucune alerte budget', 'grist-budget' not in al and 'réservées lisibles' not in al)
+    pg.close()
+
     verifier('aucune erreur JavaScript', not erreurs)
     if erreurs: print(erreurs)
     b.close()
