@@ -96,7 +96,7 @@ Dans Grist, utilisez l'adresse de la **version stable** : `https://lab17bis.gith
 
 L'adresse sans numéro (`https://lab17bis.github.io/grist-acces/`) suit la version en cours de développement. Elle sert à essayer les nouveautés ; ne l'utilisez pas pour un document en service.
 
-Pour figer une nouvelle version stable après des tests réussis : `sh outils/figer-version.sh 1`, puis publiez le dépôt.
+Pour publier une nouvelle version stable : essayez d'abord à l'adresse sans numéro, puis lancez `sh outils/publier-version.sh 1` (ou `2` pour une version qui change les tables). Le script contrôle les pages, copie la version, pose une étiquette et publie. En cas de problème, `sh outils/revenir-version.sh <étiquette>` remet la version stable dans un état antérieur.
 
 Tests : `node tests/test_analyse.js` (moteur d'analyse) et `node tests/test_gestion.js` (préparation des règles), puis, avec un serveur à la racine du dépôt (`python3 -m http.server 8795`), `PORT=8795 python3 tests/test_dans_grist.py` (démonstration et API Grist simulée).
 
