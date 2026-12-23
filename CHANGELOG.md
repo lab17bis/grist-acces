@@ -4,6 +4,7 @@ Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans ret
 
 ## En essai
 
+- Tableau plus large que l'écran : il défile aussi au clavier dans Safari.
 - Deux écrans : « Analyser » (toutes les alertes) et « Gérer les accès ».
 - États « Lit », « En partie », « Ne lit pas » en badges du DSFR.
 - Tables reconnues en plus : annuaire, votes et votants, codes de vote, charge vécue, affectations, présences, propositions reçues par formulaire. Rien n'est signalé quand la lecture par les personnes invitées est normale.
