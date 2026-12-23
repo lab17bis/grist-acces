@@ -312,7 +312,7 @@
       "tableRef": 1,
       "parentKey": "custom",
       "title": "Accès aux données",
-      "options": "{\"customView\":\"{\\\"mode\\\":\\\"url\\\",\\\"url\\\":\\\"https://lab17bis.github.io/grist-acces/v2/\\\",\\\"access\\\":\\\"full\\\"}\"}",
+      "options": "{\"customView\":\"{\\\"mode\\\":\\\"url\\\",\\\"url\\\":\\\"https://lab17bis.github.io/grist-acces/v1/\\\",\\\"access\\\":\\\"full\\\"}\"}",
       "shareOptions": ""
     },
     {

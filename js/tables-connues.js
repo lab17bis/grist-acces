@@ -33,6 +33,8 @@
       equipe: 'les propriétaires', regles: 'grist-consultation, Réglages › Données' },
     { table: 'Propositions_publiques', signature: ['Consultation', 'Titre'], outil: 'grist-consultation', libelle: 'Propositions à modérer', reservees: '*', lecteursPermis: true,
       equipe: 'les personnes qui gèrent la consultation', regles: 'grist-consultation, Réglages › Données' },
+    { table: 'Propositions_deposees', signature: ['Consultation', 'Titre'], outil: 'grist-consultation', libelle: 'Propositions à modérer', reservees: '*', lecteursPermis: true,
+      equipe: 'les personnes qui gèrent la consultation', regles: 'grist-consultation, Réglages › Données' },
 
     { table: 'Arguments', signature: ['Proposition', 'Sens', 'Depose_par'], outil: 'grist-consultation', libelle: 'Arguments d\'une consultation', reservees: ['Depose_par'], lecteursPermis: true,
       equipe: 'les personnes invitées', regles: 'grist-consultation, Réglages › Données' },
@@ -49,6 +51,8 @@
     { table: 'Avis_reunion', signature: ['Reunion', 'Note'], outil: 'grist-reunion', libelle: 'Utilité ressentie des réunions', reservees: '*', lecteursPermis: true,
       equipe: 'les personnes invitées', regles: 'grist-reunion, Réglages › Données' },
     { table: 'Propositions_publiques', signature: ['Reunion', 'Titre'], outil: 'grist-reunion', libelle: 'Points proposés par formulaire', reservees: '*', lecteursPermis: true,
+      equipe: 'les personnes invitées', regles: 'grist-reunion, Réglages › Données' },
+    { table: 'Points_proposes', signature: ['Reunion', 'Titre'], outil: 'grist-reunion', libelle: 'Points proposés par formulaire', reservees: '*', lecteursPermis: true,
       equipe: 'les personnes invitées', regles: 'grist-reunion, Réglages › Données' },
 
     // grist-projet : mesures d'un projet, avec les mêmes droits que ses actions.

@@ -4,7 +4,7 @@
 
 **Rien sans votre accord** : le widget n'écrit une règle d'accès qu'à votre demande, après un aperçu de son effet. Il ne modifie ni ne retire jamais une règle posée à la main ou par un autre outil. Tout se règle dans Grist, sans toucher au code. Le dépôt ne contient que le code : aucune donnée réelle.
 
-Démonstration avec un document fictif (rien n'est enregistré) : <https://lab17bis.github.io/grist-acces/v2/>
+Démonstration avec un document fictif (rien n'est enregistré) : <https://lab17bis.github.io/grist-acces/v1/>
 
 ## À quoi ça sert
 
@@ -24,7 +24,7 @@ Un document Grist partagé publiquement est lisible **en entier** par toute pers
 ## Le brancher en 3 minutes
 
 1. **Être propriétaire du document.** Grist ne montre les règles d'accès qu'aux propriétaires : pour toute autre personne, le widget affiche seulement un message.
-2. **Ajouter le widget** sur une page à part : *Ajouter › Ajouter un widget à la page › Personnalisé*, sur n'importe quelle table. Dans le panneau de droite, choisissez *URL personnalisée*, saisissez `https://lab17bis.github.io/grist-acces/v2/` et donnez l'**accès complet au document** (pour lire les règles, les pages et les widgets).
+2. **Ajouter le widget** sur une page à part : *Ajouter › Ajouter un widget à la page › Personnalisé*, sur n'importe quelle table. Dans le panneau de droite, choisissez *URL personnalisée*, saisissez `https://lab17bis.github.io/grist-acces/v1/` et donnez l'**accès complet au document** (pour lire les règles, les pages et les widgets).
 3. **Marquer les colonnes sensibles** : cochez *Sensible* dans le tableau (données personnelles, montants, notes internes…). Le widget signale aussi les colonnes dont le nom évoque une donnée sensible ; il ne les marque pas à votre place.
 
 Placez cette page dans un document où elle n'est visible que des propriétaires, ou cachez-la aux autres par une règle : elle décrit les failles possibles du document.
@@ -101,11 +101,11 @@ Quand un visiteur ne peut pas lire toutes les données, Grist lui refuse aussi l
 
 ## Version stable et version en cours
 
-Dans Grist, utilisez l'adresse de la **version stable** : `https://lab17bis.github.io/grist-acces/v2/`. Elle ne change que pour corriger un défaut, sans toucher aux réglages. Une évolution qui les modifie paraît sous une nouvelle adresse (`v3/`).
+Dans Grist, utilisez l'adresse de la **version stable** : `https://lab17bis.github.io/grist-acces/v1/`. Elle ne change que pour corriger un défaut, sans toucher aux réglages. Une évolution qui les modifie paraît sous une nouvelle adresse (`v2/`).
 
-### Passer de la version 1 à la version 2
+### Annoncer une nouvelle version
 
-Dans le panneau de la vue Grist (*Widget personnalisé › URL*), remplacez `v1` par `v2` dans l'adresse. Les tables et les réglages sont les mêmes : rien n'est à recopier. La version 2 n'ajoute une table ou une colonne qu'à votre demande. Pour revenir en arrière, remettez `v1` : ce que la version 2 a ajouté est gardé, et ignoré. L'adresse `v1/` et les liens publics déjà diffusés restent en service ; les nouveautés vont dans `v2/`.
+Le fichier `versions.json`, à la racine du dépôt, permet d'annoncer une future version (`v2/`) aux documents en service. Tant que `proposer` vaut `false`, rien ne s'affiche. Une fois à `true`, les propriétaires d'un document voient un bandeau dans l'éditeur du widget : ils lisent les nouveautés, puis changent de version d'un clic, pour ce widget ou pour tous ceux du document. Seule l'adresse du widget change dans les vues ; les données, les tables, les réglages et les règles d'accès restent en place, et le retour en arrière est possible. Le format du fichier est décrit au début de `commun/migration.js`.
 
 L'adresse sans numéro (`https://lab17bis.github.io/grist-acces/`) suit la version en cours de développement. Elle sert à essayer les nouveautés ; ne l'utilisez pas pour un document en service.
 

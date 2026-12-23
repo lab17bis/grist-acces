@@ -2,11 +2,11 @@
 
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
-## Version 2, 2026-12-23
+## 2026-12-24
 
-- Version 2 : une nouvelle adresse, `v2/`. La version 1 reste en service, inchangée. Pour changer, remplacez `v1` par `v2` dans l'adresse du widget ; tables et réglages sont repris tels quels.
+- Prêt pour une future version : quand le dépôt en annonce une, les propriétaires du document peuvent changer de version depuis l'éditeur, sans rien recopier. Rien ne s'affiche pour l'instant.
 - Depuis votre dernier contrôle : partage ouvert, personnes ajoutées, règles retirées, tables exposées. L'état de référence est gardé dans `Controles_acces`, table réservée aux propriétaires, sans aucune adresse.
-- Nouvelles tables reconnues : `Arguments`, `Avis_reunion`, `Indicateurs`, `Controles_acces`.
+- Nouvelles tables reconnues : `Arguments`, `Avis_reunion`, `Indicateurs`, `Controles_acces`, `Propositions_deposees`, `Points_proposes`.
 - Bandeau de chiffres harmonisé dans tous les widgets : même présentation, mêmes repères au téléphone et en thème sombre.
 
 ## 2026-12-23
