@@ -2,6 +2,19 @@
 
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
+## 2026-12-23
+
+- Tableau plus large que l'écran : il défile aussi au clavier dans Safari.
+- Deux écrans : « Analyser » (toutes les alertes) et « Gérer les accès ».
+- États « Lit », « En partie », « Ne lit pas » en badges du DSFR.
+- Tables reconnues en plus : annuaire, votes et votants, codes de vote, charge vécue, affectations, présences, propositions reçues par formulaire. Rien n'est signalé quand la lecture par les personnes invitées est normale.
+- Impression : la page n'est plus blanche.
+- Clavier et lecteurs d'écran : à chaque changement d'écran, le titre reçoit le focus ; il est repris dans le titre de l'onglet du navigateur. Seuls les messages courts sont annoncés, pas la page entière.
+- Thème clair, sombre ou automatique : un seul choix dans le pied de page, commun à tous les widgets.
+- Pied de page : liens obligatoires (mentions légales, données personnelles, cookies) et déclaration d'accessibilité à renseigner dans « En-tête et pied » ; la déclaration suit le modèle officiel et s'affiche depuis la mention du pied de page. L'onglet Publication signale ce qui manque pour une page publique.
+- Volets dépliants : présentation de l'accordéon du DSFR.
+- Éditeur : la barre et ses rubriques suivent le DSFR (navigation principale, puis onglets posés sur le panneau) ; « Enregistrer » est centré dans sa ligne ; sur un écran étroit, la navigation passe dessous et défile.
+
 ## 2026-12-22 (corrections issues de l'audit)
 - Réglages : fermer ou recharger la page avec des réglages non enregistrés demande une confirmation. (Changer de page dans Grist retire le widget sans prévenir : aucun widget ne peut l'empêcher.)
 - Accessibilité des réglages : la rubrique ouverte est annoncée comme titre et comme zone principale de la page.

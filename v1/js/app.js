@@ -228,7 +228,7 @@
     var pub = colonnesOu(a, function (c) { return c.sensible && (c.lecture.public.etat !== 'non' || c.recuParPublic); });
     if (pub.length && p.etat !== 'prive') {
       l.push({ type: public_ ? 'error' : 'warning', titre: public_ ? 'Colonnes sensibles lisibles par le public' : 'Colonnes sensibles lisibles si le document devient public',
-        texte: nomsColonnes(pub) + '. Fermez-les au public, ou publiez seulement des totaux : voir <a href="#ga-gerer">Gérer les accès</a>.' });
+        texte: nomsColonnes(pub) + '. Fermez-les au public, ou publiez seulement des totaux : voir <a href="#/gerer">Gérer les accès</a>.' });
     }
     var lec = colonnesOu(a, function (c) { return c.sensible && c.lecture.lecteur.etat !== 'non'; });
     if (lec.length) {
@@ -249,7 +249,7 @@
     });
     if (window.TablesConnues) l = l.concat(window.TablesConnues.alertes(a, esc));
     var contournables = colonnesOu(a, function (c) { return c.lecture.editeur.raisons.indexOf('structure') >= 0; });
-    if (a.structureEditeurs && contournables.length) l.push({ type: 'warning', titre: 'Les éditeurs peuvent contourner les règles', texte: 'Grist laisse les éditeurs modifier la structure du document (tables, colonnes, formules) : ils peuvent ainsi lire ' + nomsColonnes(contournables) + ', que les règles leur refusent. Retirez-leur ce droit dans <a href="#ga-gerer">Gérer les accès</a>.' });
+    if (a.structureEditeurs && contournables.length) l.push({ type: 'warning', titre: 'Les éditeurs peuvent contourner les règles', texte: 'Grist laisse les éditeurs modifier la structure du document (tables, colonnes, formules) : ils peuvent ainsi lire ' + nomsColonnes(contournables) + ', que les règles leur refusent. Retirez-leur ce droit dans <a href="#/gerer">Gérer les accès</a>.' });
     if (a.jeu.nbIncomprises) l.push({ type: 'info', titre: pluriel(a.jeu.nbIncomprises, 'règle non interprétée', 'règles non interprétées'), texte: 'Leur condition dépasse ce que le widget sait lire : les colonnes concernées sont notées « En partie ». Vérifiez-les avec « Voir en tant que ».' });
     var sug = colonnesOu(a, function (c) { return c.suggestion; });
     if (sug.length) l.push({ type: 'info', titre: pluriel(sug.length, 'colonne semble sensible', 'colonnes semblent sensibles') + ' sans être marquée' + (sug.length > 1 ? 's' : ''), texte: nomsColonnes(sug) + '. D\'après leur nom seulement : cochez « Sensible » dans le tableau si c\'est le cas.' });
@@ -266,9 +266,9 @@
   // ---------------------------------------------------------------------------
 
   var ETATS = {
-    oui: { libelle: 'Lit', symbole: '✓', classe: 'success' },
-    non: { libelle: 'Ne lit pas', symbole: '✕', classe: 'neutre' },
-    partiel: { libelle: 'En partie', symbole: '!', classe: 'warning' }
+    oui: { libelle: 'Lit', badge: 'fr-badge--success', classe: 'success' },
+    non: { libelle: 'Ne lit pas', classe: 'neutre' },
+    partiel: { libelle: 'En partie', badge: 'fr-badge--warning', classe: 'warning' }
   };
   var RAISONS = { lignes: 'selon les lignes', personne: 'selon la personne', inconnu: 'règle non interprétée', structure: 'contournable (structure)' };
 
@@ -281,7 +281,7 @@
   }
   function pastille(r, profil) {
     var e = ETATS[r.etat], x = explication(r, profil);
-    return '<span class="ga-etat ga-etat--' + e.classe + '" title="' + esc(x) + '"><span aria-hidden="true">' + e.symbole + '</span> ' + e.libelle + '</span>' +
+    return '<span class="fr-badge fr-badge--sm ' + (e.badge || 'fr-badge--no-icon') + ' ga-etat ga-etat--' + e.classe + '" title="' + esc(x) + '">' + e.libelle + '</span>' +
       (r.etat === 'partiel' ? '<span class="ga-raison">' + esc(r.raisons.map(function (k) { return RAISONS[k] || k; }).join(', ')) + '</span>' : '') +
       '<span class="fr-sr-only">. ' + esc(x) + '</span>';
   }
@@ -394,16 +394,42 @@
       '<p class="fr-text--xs ga-note">Un widget ne lit que ce que Grist lui transmet : ce que lit le public dépend des règles d\'accès, pas du widget. Masquer un bouton ou une colonne dans un widget ne protège rien.</p>';
   }
 
+  // Deux écrans : l'analyse (avec toutes les alertes) et la gestion des accès.
+  var ecran = 'analyse';
+  var adresse = window.ErgoLab.adresses({ lire: function () { return ecran === 'gerer' ? '/gerer' : ''; }, ouvrir: function (a) { allerEcran(a === '/gerer' ? 'gerer' : 'analyse'); } });
+  if (adresse.initiale === '/gerer') ecran = 'gerer';
+  function allerEcran(e) { if (e !== ecran) message = null; ecran = e; rendre(); }
+  function navigation() {
+    return window.NavLab.nav([{ libelle: 'Analyser', attributs: 'data-ecran="analyse"', actif: ecran === 'analyse' }, { libelle: 'Gérer les accès', attributs: 'data-ecran="gerer"', actif: ecran === 'gerer' }], { libelle: 'Écrans de l\'outil', classe: 'ga-nav' });
+  }
+  zone.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-ecran], a[href="#/gerer"], a[href="#/"]');
+    if (!el || !zone.contains(el)) return;
+    e.preventDefault();
+    allerEcran(el.hasAttribute('data-ecran') ? el.getAttribute('data-ecran') : el.getAttribute('href') === '#/gerer' ? 'gerer' : 'analyse');
+    window.scrollTo(0, 0);
+  });
+
   function rendre() {
     if (!brut) return;
     calculer();
+    rendreEcran();
+    adresse.noter();
+  }
+  function rendreEcran() {
     var a = analyse, focus = document.activeElement && document.activeElement.id;
-    var h = (message ? '<div class="fr-alert fr-alert--' + message.type + ' fr-alert--sm ga-message" role="status"><p>' + esc(message.texte) + '</p></div>' : '') +
+    var h = (a.proprietaire ? navigation() : '') + (message ? '<div class="fr-alert fr-alert--' + message.type + ' fr-alert--sm ga-message" role="status"><p>' + esc(message.texte) + '</p></div>' : '') +
       '<h1 class="fr-h4 ga-titre">Accès aux données</h1>' +
       '<p class="fr-text--sm ga-intro">Qui peut lire chaque colonne de ce document, d\'après son partage et ses règles d\'accès. Le widget n\'écrit une règle qu\'à votre demande, après un aperçu de son effet, et ne touche jamais aux règles posées à la main.</p>';
     if (!a.proprietaire) { zone.innerHTML = h + vueAlertes(a); return; }
+    if (ecran === 'gerer') {
+      var na = a.alertes.filter(function (x) { return x.type === 'error' || x.type === 'warning'; }).length;
+      zone.innerHTML = h.replace(/<h1[\s\S]*$/, '') + '<h1 class="fr-h4 ga-titre">Gérer les accès</h1><p class="fr-text--sm ga-intro">Le widget n\'écrit une règle qu\'à votre demande, après un aperçu de son effet, et ne touche jamais aux règles posées à la main.' +
+        (na ? ' L\'analyse compte ' + pluriel(na, 'alerte') + ' : <a href="#/">voir les alertes</a>.' : '') + '</p>' + window.InterfaceGestion.vue(a);
+      if (focus) { var fg = document.getElementById(focus); if (fg) fg.focus(); }
+      return;
+    }
     h += vueSynthese(a) + '<h2 class="fr-h5 ga-section">Alertes</h2>' + vueAlertes(a) +
-      '<h2 class="fr-h5 ga-section" id="ga-gerer">Gérer les accès</h2>' + window.InterfaceGestion.vue(a) +
       '<h2 class="fr-h5 ga-section">Lecture par colonne</h2>' +
       '<div class="ga-filtres"><div class="fr-select-group"><label class="fr-label" for="ga-vue">Afficher</label><select class="fr-select" id="ga-vue">' +
       [['tout', 'Toutes les colonnes'], ['sensibles', 'Colonnes sensibles'], ['public', 'Colonnes lisibles par le public'], ['examiner', 'Colonnes à examiner']].map(function (o) {
@@ -569,28 +595,8 @@
   // Thème
   // ---------------------------------------------------------------------------
 
-  var choixTheme = 'auto';
-  try { choixTheme = localStorage.getItem('ga-theme') || 'auto'; } catch (e) { /* stockage indisponible */ }
-  function themeGrist() {
-    var st = getComputedStyle(document.documentElement);
-    var m = (st.getPropertyValue('--grist-theme-page-bg') || st.getPropertyValue('--grist-theme-bg') || '').trim().match(/^#([0-9a-f]{6})$/i);
-    if (!m) return null;
-    var n = parseInt(m[1], 16);
-    return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 < 0.5 ? 'dark' : 'light';
-  }
-  function appliquerTheme() {
-    var t = choixTheme;
-    if (t === 'auto') t = themeGrist() || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    document.documentElement.setAttribute('data-fr-theme', t);
-  }
-  var selectTheme = document.getElementById('ga-theme');
-  selectTheme.value = choixTheme;
-  selectTheme.addEventListener('change', function () {
-    choixTheme = selectTheme.value;
-    try { localStorage.setItem('ga-theme', choixTheme); } catch (e) { /* stockage indisponible */ }
-    appliquerTheme();
-  });
-  new MutationObserver(appliquerTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+  // Commun à tous les widgets (commun/theme.js) ; le choix est dans le pied de page.
+  function appliquerTheme() { window.ThemeLab.appliquer(); }
 
   // ---------------------------------------------------------------------------
   // Démarrage
