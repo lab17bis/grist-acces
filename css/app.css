@@ -11,8 +11,6 @@ body { background: var(--background-default-grey); color: var(--text-default-gre
 .ga-contenu:focus { outline: none; }
 .ga-pied { display: flex; flex-wrap: nowrap; align-items: center; gap: .25rem; padding: .25rem .5rem; border-top: 1px solid var(--border-default-grey); }
 .ga-pied .fr-btn { margin: 0; }
-.ga-theme-label { margin: 0 0 0 auto; font-size: .875rem; }
-.ga-theme { width: auto; margin-left: .25rem; }
 
 .ga-titre { margin-bottom: .5rem; }
 .ga-intro { margin-bottom: 1rem; color: var(--text-mention-grey); }
@@ -58,11 +56,9 @@ body { background: var(--background-default-grey); color: var(--text-default-gre
 .ga-regles ul { margin: 0; }
 .ga-regle__portee { font-weight: 700; }
 
-/* Pastilles d'état : symbole + texte, jamais la couleur seule */
-.ga-etat { display: inline-flex; align-items: center; gap: .25rem; font-size: .8125rem; font-weight: 700; padding: 0 .5rem; border-radius: .25rem; white-space: nowrap; }
-.ga-etat--success { background: var(--background-contrast-success); color: var(--text-default-success); }
-.ga-etat--warning { background: var(--background-contrast-warning); color: var(--text-default-warning); }
-.ga-etat--neutre { background: var(--background-contrast-grey); color: var(--text-mention-grey); }
+/* États : badges du DSFR, toujours avec leur texte */
+.ga-etat { white-space: nowrap; }
+.ga-nav { margin-bottom: 1.5rem; }
 .ga-raison { display: block; font-size: .75rem; color: var(--text-mention-grey); }
 .ga-recu { color: var(--text-default-error); font-weight: 700; }
 
@@ -73,8 +69,9 @@ body { background: var(--background-default-grey); color: var(--text-default-gre
   .ga-filtres .fr-select-group, .ga-filtres .fr-input-group { flex: 1 1 100%; min-width: 0; }
 }
 @media print {
-  .ga-pied, .ga-filtres, #ga-coque { display: none; }
-  .ga-table { break-inside: avoid; }
+  .ga-pied, .ga-filtres { display: none; }
+  .ga-table { break-inside: avoid; zoom: .8; }
+  main td { white-space: normal !important; }
 }
 
 /* Gérer les accès */

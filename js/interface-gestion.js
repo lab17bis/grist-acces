@@ -190,10 +190,10 @@
   function vue(a) {
     var s = suggestions(a);
     return '<div class="gg">' +
-      (s.length ? '<h3 class="fr-h6">Suggestions</h3><div class="gg-suggestions">' + s.map(function (x, i) {
+      (s.length ? '<h2 class="fr-h6">Suggestions</h2><div class="gg-suggestions">' + s.map(function (x, i) {
         return '<div class="gg-suggestion"><p class="gg-suggestion__titre">' + esc(x.titre) + (x.structure ? '' : ' · <code>' + esc(x.table) + '</code>') + '</p><p class="fr-text--sm">' + esc(x.texte) + '</p>' +
           '<button type="button" class="fr-btn fr-btn--sm fr-btn--secondary" data-gg="suggestion" data-i="' + i + '">Préparer</button></div>';
-      }).join('') + '</div>' : '<p class="fr-text--sm gg-aide">Aucune suggestion : marquez les colonnes sensibles dans le tableau pour en obtenir.</p>') +
+      }).join('') + '</div>' : '<p class="fr-text--sm gg-aide">Aucune suggestion : marquez les colonnes sensibles dans l\'écran Analyser pour en obtenir.</p>') +
       vueFormulaire(a) + vueTotaux(a) + vueRegles(a) + '</div>';
   }
 
