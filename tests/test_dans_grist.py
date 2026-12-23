@@ -75,9 +75,9 @@ with sync_playwright() as p:
     titres = pg.locator('.ga-alertes .fr-alert__title').all_inner_texts()
     verifier('démo : plus d\'alerte publique après démarquage', 'Colonnes sensibles lisibles par le public' not in titres)
     # Réglages : document réservé
-    pg.locator('.cl-barre .cl-onglets label', has_text='Réglages').click()
+    pg.locator('.cl-onglets button', has_text='Réglages').click()
     pg.locator('label[for=rg-partage-prive]').click(); pg.get_by_role('button', name='Enregistrer').click()
-    pg.locator('.cl-barre .cl-onglets label', has_text='Aperçu').click()
+    pg.locator('.cl-onglets button', has_text='Aperçu').click()
     verifier('démo : partage réservé, public ne lit rien', 'Réservé aux personnes invitées' in pg.locator('.ga-tuiles').inner_text() and pg.locator('.ga-grille tbody tr td:last-child .ga-etat--success').count() == 0)
     pg.close()
 
