@@ -1,0 +1,98 @@
+/* Mise en page propre à grist-acces. Les composants viennent du DSFR. */
+
+html, body { min-height: 100%; }
+body { background: var(--background-default-grey); color: var(--text-default-grey); display: flex; flex-direction: column; margin: 0; }
+.ga-marge { padding-left: 1rem; padding-right: 1rem; }
+.ga-evitement { position: absolute; left: -999px; }
+.ga-evitement:focus { left: 1rem; top: .5rem; z-index: 2000; background: var(--background-default-grey); }
+
+.ga-cadre { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.ga-contenu { flex: 1; padding: 1rem; max-width: 72rem; width: 100%; }
+.ga-contenu:focus { outline: none; }
+.ga-pied { display: flex; flex-wrap: nowrap; align-items: center; gap: .25rem; padding: .25rem .5rem; border-top: 1px solid var(--border-default-grey); }
+.ga-pied .fr-btn { margin: 0; }
+
+.ga-titre { margin-bottom: .5rem; }
+.ga-intro { margin-bottom: 1rem; color: var(--text-mention-grey); }
+.ga-section { margin: 1.5rem 0 .75rem; }
+.ga-message { margin-bottom: 1rem; }
+.ga-note { color: var(--text-mention-grey); margin: .5rem 0; }
+.ga-vide { color: var(--text-mention-grey); font-style: italic; }
+
+/* Synthèse */
+
+/* Alertes */
+.ga-alertes .fr-alert + .fr-alert { margin-top: .75rem; }
+.ga-alertes .fr-alert__title { font-size: 1rem; }
+
+/* Filtres */
+.ga-filtres { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin-bottom: 1rem; }
+.ga-filtres .fr-select-group, .ga-filtres .fr-input-group, .ga-filtres .fr-select-group:last-of-type, .ga-filtres .fr-input-group:last-of-type { margin: 0; min-width: 14rem; flex: 0 1 20rem; }
+
+/* Tables */
+.ga-table { border: 1px solid var(--border-default-grey); margin-bottom: .75rem; }
+.ga-table > summary { cursor: pointer; padding: .625rem 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; list-style-position: inside; }
+.ga-table > summary::marker { color: var(--text-action-high-blue-france); }
+.ga-table[open] > summary { border-bottom: 1px solid var(--border-default-grey); }
+.ga-table__nom { font-weight: 700; }
+.ga-table__public, .ga-table__nb, .ga-table__direct { font-size: .8125rem; color: var(--text-mention-grey); }
+.ga-table > .ga-grille, .ga-table > .ga-note, .ga-table > .ga-regles { margin-left: 1rem; margin-right: 1rem; }
+.ga-grille { margin-top: .75rem; margin-bottom: .5rem; }
+.ga-grille table { width: 100%; }
+.ga-grille th[scope="row"] { font-weight: 400; }
+.ga-col__libelle { font-weight: 700; }
+.ga-col__id { font-size: .75rem; }
+.ga-col__formule { font-size: .75rem; color: var(--text-mention-grey); }
+.ga-ligne--sensible th[scope="row"] { box-shadow: inset 4px 0 0 var(--border-plain-warning); }
+.ga-grille .fr-checkbox-group { margin: 0; }
+.ga-suggestion { font-size: .75rem; color: var(--text-default-warning); }
+.ga-regles { margin-bottom: .75rem; }
+.ga-regles ul { margin: 0; }
+.ga-regle__portee { font-weight: 700; }
+
+/* États : badges du DSFR, toujours avec leur texte */
+.ga-etat { white-space: nowrap; }
+.ga-nav { margin-bottom: 1.5rem; }
+.ga-raison { display: block; font-size: .75rem; color: var(--text-mention-grey); }
+.ga-recu { color: var(--text-default-error); font-weight: 700; }
+
+.ga-limites { margin-top: 1.5rem; }
+
+@media (max-width: 32.5em) {
+  .ga-pied { flex-wrap: wrap; }
+  .ga-filtres .fr-select-group, .ga-filtres .fr-input-group { flex: 1 1 100%; min-width: 0; }
+}
+@media print {
+  .ga-pied, .ga-filtres { display: none; }
+  .ga-table { break-inside: avoid; zoom: .8; }
+  main td { white-space: normal !important; }
+}
+
+/* Gérer les accès */
+.gg h3 { margin: 1.25rem 0 .5rem; }
+.gg-aide { color: var(--text-mention-grey); margin-bottom: .75rem; }
+.gg-suggestions { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .75rem; }
+.gg-suggestion { border: 1px solid var(--border-default-grey); border-left: 4px solid var(--border-plain-warning); padding: .75rem 1rem; }
+.gg-suggestion p { margin-bottom: .5rem; }
+.gg-suggestion__titre { font-weight: 700; }
+.gg-form { border: 1px solid var(--border-default-grey); padding: 1rem; margin-top: 1rem; }
+.gg-form .fr-fieldset { margin-bottom: .25rem; }
+.gg-form .fr-fieldset__legend { padding-bottom: .25rem; font-weight: 700; }
+.gg-table, .gg-table:last-of-type { max-width: 24rem; margin-bottom: .75rem; }
+.gg-apercu { margin-top: 1rem; margin-bottom: 0; }
+.gg-apercu ul:not(.fr-btns-group) { margin-bottom: .75rem; }
+.gg-regles { list-style: none; padding: 0; margin: 0; }
+.gg-regles li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid var(--border-default-grey); }
+.gg-regles li > span { flex: 1 1 20rem; font-size: .875rem; }
+.gg-indication { flex-basis: 100%; margin: 0 .75rem .5rem; }
+
+/* Depuis le dernier contrôle. */
+.ga-changements { margin: 0 0 2rem; }
+.ga-changements__tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; }
+.ga-changements__tete p { margin: 0; color: var(--text-mention-grey); }
+.ga-changements__liste { list-style: none; margin: 0 0 1rem; padding: 0; border-top: 1px solid var(--border-default-grey); }
+.ga-changements__liste li { display: grid; grid-template-columns: minmax(12rem, 1fr) 3fr; gap: .25rem 1.5rem; align-items: baseline; padding: .75rem 0; border-bottom: 1px solid var(--border-default-grey); }
+.ga-changements__liste p { margin: 0; overflow-wrap: anywhere; }
+.ga-changements__liste .fr-badge { justify-self: start; max-width: 100%; }
+@media (max-width: 36em) { .ga-changements__liste li { grid-template-columns: 1fr; } }
+@media print { [data-garder-etat] { display: none; } }
