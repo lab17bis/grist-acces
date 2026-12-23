@@ -2,7 +2,7 @@
 
 Les adresses `/v1/` ne changent pas : chaque version ajoute ou corrige, sans retirer ce qui existe.
 
-## En essai
+## 2026-12-23
 
 - Tableau plus large que l'écran : il défile aussi au clavier dans Safari.
 - Deux écrans : « Analyser » (toutes les alertes) et « Gérer les accès ».
