@@ -1,0 +1,30 @@
+// Comparaison avec le dernier contrôle : node tests/test_changements.js
+require('../js/changements.js');
+const X = globalThis.ChangementsAcces;
+let ok = 0, ko = 0;
+function verifier(nom, cond, detail) { console.log((cond ? 'OK   ' : 'ÉCHEC ') + nom + (cond ? '' : ' — ' + JSON.stringify(detail))); cond ? ok++ : ko++; }
+const analyse = (partage, comptes, tables) => ({ partage: Object.assign({ comptes }, partage), tables: Object.keys(tables).map(t => ({ tableId: t, resume: { public: tables[t] } })) });
+const res = [{ id: 1, tableId: '*', colIds: '*' }, { id: 2, tableId: 'Budget', colIds: '*' }, { id: 3, tableId: 'Controles_acces', colIds: '*' }];
+const r = (id, resource, f, p, memo) => ({ id, resource, aclFormula: f, permissionsText: p, memo: memo || '' });
+const R1 = r(1, 2, 'user.Access != OWNER', '-R', 'Budget réservé'), R2 = r(2, 2, 'user.Email == "camille@exemple.fr"', '+R'), R3 = r(3, 3, 'user.Access != OWNER', 'none', 'soi');
+const c = { owners: 1, editors: 2, viewers: 3 };
+const base = X.photographier({ ressources: res, regles: [R1, R2, R3] }, analyse({ etat: 'prive' }, c, { Budget: 'non', Agents: 'oui', Controles_acces: 'non' }));
+verifier('aucune adresse gardée', !/camille|exemple\.fr/.test(JSON.stringify(X.versLigne(base))), X.versLigne(base));
+verifier('sa propre table et sa règle ne comptent pas', base.regles.length === 2 && !('Controles_acces' in base.tables), base);
+verifier('aller-retour par la ligne Grist', JSON.stringify(X.depuisLigne(Object.assign({ id: 1, Fait_le: 5 }, X.versLigne(base))).regles) === JSON.stringify(base.regles));
+verifier('ligne abîmée ignorée, la précédente sert', X.dernier([Object.assign({ id: 1, Fait_le: 5 }, X.versLigne(base)), { id: 2, Fait_le: 9, Detail: '{oups' }]).le === 5);
+let l = X.comparer(base, base); verifier('rien n\'a changé', l.length === 1 && l[0].type === 'success' && /2 règles et 2 tables/.test(l[0].texte), l);
+let apres = X.photographier({ ressources: res, regles: [R1, r(2, 2, 'user.Email == "alex@exemple.fr"', '+R')] }, analyse({ etat: 'prive' }, c, { Budget: 'non', Agents: 'oui' }));
+l = X.comparer(base, apres); verifier('une autre adresse dans une règle : vu, sans la montrer', l.some(x => /règle retirée/.test(x.badge)) && l.some(x => /règle ajoutée/.test(x.badge)) && !/alex|camille/.test(JSON.stringify(l)), l);
+apres = X.photographier({ ressources: res, regles: [R2] }, analyse({ etat: 'public', role: 'viewers' }, { owners: 2, editors: 2, viewers: 3 }, { Budget: 'oui', Agents: 'oui', Neuve: 'oui' }));
+l = X.comparer(base, apres);
+verifier('le plus grave d\'abord : partage ouvert, table exposée', l[0].badge === 'Partage ouvert' && l[1].badge === '1 table exposée' && l[1].type === 'error', l);
+verifier('règle nommée par son mémo', l.some(x => x.badge === '1 règle retirée' && /Budget réservé/.test(x.texte)), l);
+verifier('propriétaire ajouté : à regarder', l.some(x => x.badge === '1 personne ajoutée' && x.type === 'warning' && /1, puis 2/.test(x.texte)), l);
+verifier('nouvelle table lue par le public', l.some(x => x.badge === '1 nouvelle table' && x.type === 'warning'), l);
+verifier('la dernière ligne conclut', l[l.length - 1].badge === 'Le reste est identique');
+l = X.comparer(base, X.photographier({ ressources: res, regles: [R1, R2] }, analyse({ etat: 'inconnu' }, null, { Budget: 'non', Agents: 'oui' }))); verifier('partage et personnes illisibles : dit, sans rien inventer', l.filter(x => /non compar/.test(x.badge)).length === 2 && !l.some(x => x.type === 'error'), l);
+const p = X.planGarder({ ressources: res, regles: [Object.assign({ rulePos: 4 }, R1)] }, base, false);
+verifier('première fois : table, règle et ligne dans un seul envoi, la règle avant la ligne', p.actions.map(a => a[0] + ' ' + a[1]).join(',') === 'AddTable Controles_acces,BulkAddRecord _grist_ACLResources,BulkAddRecord _grist_ACLRules,AddRecord Controles_acces' && p.actions[2][3].permissionsText[0] === 'none' && p.actions[2][3].rulePos[0] === 5);
+verifier('ensuite : une ligne de plus', X.planGarder({}, base, true).actions.length === 1);
+console.log(`\n${ok} réussis, ${ko} échecs`); process.exit(ko ? 1 : 0);

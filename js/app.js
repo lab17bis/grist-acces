@@ -24,6 +24,7 @@
   var partage = null;       // { etat: 'public'|'prive'|'inconnu', role, comptes, erreur }
   var direct = null;        // contrôle direct comme visiteur : { Table: { etat, lignes, colonnes } }
   var analyse = null;       // résultat de calculer()
+  var controles = null;      // états gardés (table Controles_acces) ; null : table absente
   var filtre = { vue: 'tout', q: '' };
   var message = null;       // { type, texte } après un enregistrement
   var zone = document.getElementById('ga-contenu');
@@ -59,7 +60,8 @@
       return grist.docApi.fetchTable(t).then(lignes, function () { return null; });
     })).then(function (r) {
       brut = { tables: r[0] || [], colonnes: r[1] || [], ressources: r[2], regles: r[3], vues: r[4] || [], sections: r[5] || [] };
-      return lirePartage();
+      if (!brut.tables.some(function (t) { return t.tableId === window.ChangementsAcces.TABLE; })) { controles = null; return lirePartage(); }
+      return grist.docApi.fetchTable(window.ChangementsAcces.TABLE).then(lignes, function () { return []; }).then(function (l) { controles = l; return lirePartage(); });
     }).then(function (p) { partage = p; return controleDirect(); }).then(function (d) { direct = d; });
   }
 
@@ -132,6 +134,13 @@
       brut = { tables: d.tables, colonnes: d.colonnes, ressources: d.ressources, regles: d.regles, vues: d.vues, sections: d.sections };
       partage = { etat: 'public', role: d.partage.public, comptes: d.partage.comptes };
       appliquerOptions(Object.assign({}, d.options));
+      // Contrôle précédent fictif : l'état du jour, moins ce que l'exemple dit avoir changé.
+      if (d.controle) {
+        calculer();
+        var e = window.ChangementsAcces.photographier(brut, analyse);
+        e.partage = d.controle.partage; e.comptes = d.controle.comptes; e.regles = e.regles.concat(d.controle.regles_retirees || []);
+        controles = [Object.assign({ id: 1, Fait_le: Date.now() / 1000 - 86400 * d.controle.jours }, window.ChangementsAcces.versLigne(e))];
+      }
     });
   }
 
@@ -296,10 +305,30 @@
         (a.jeu.attributs.length ? ', ' + pluriel(a.jeu.attributs.length, 'attribut d\'utilisateur', 'attributs d\'utilisateur') : '') : 'aucune règle'],
       ['Colonnes sensibles', colonnesOu(a, function (x) { return x.sensible; }).length, pluriel(colonnesOu(a, function (x) { return x.sensible && x.lecture.public.etat !== 'non'; }).length, 'lisible') + ' par le public']
     ];
-    return '<div class="ga-tuiles">' + tuiles.map(function (t) {
-      return '<div class="ga-tuile"><p class="ga-tuile__titre">' + esc(t[0]) + '</p><p class="ga-tuile__valeur">' + esc(t[1]) + '</p><p class="ga-tuile__detail">' + esc(t[2]) + '</p></div>';
-    }).join('') + '</div>';
+    return window.NavLab.chiffres(tuiles.map(function (t) { return { n: t[1], lib: t[0], detail: t[2] }; }));
   }
+
+  // Depuis le dernier contrôle : comparaison avec l'état que la personne a choisi de garder.
+  function vueChangements(a) {
+    var X = window.ChangementsAcces, d = X.dernier(controles), h = '<section class="ga-changements" aria-labelledby="ga-chg">';
+    if (!d) {
+      return h + '<h2 class="fr-h5 ga-section" id="ga-chg">Suivre les changements</h2><p class="fr-text--sm">Gardez l\'état d\'aujourd\'hui : à votre prochaine visite, le widget dira ce qui a changé (partage, personnes ajoutées, règles retirées, tables exposées). ' +
+        (controles === null ? 'Il crée la table <code>' + X.TABLE + '</code>, réservée aux propriétaires par une règle d\'accès. ' : '') + 'Aucune adresse n\'est gardée.</p><button type="button" class="fr-btn fr-btn--sm fr-btn--secondary" data-garder-etat>Garder cet état comme référence</button></section>';
+    }
+    var l = X.comparer(d, X.photographier(brut, a));
+    return h + '<div class="ga-changements__tete"><h2 class="fr-h5 ga-section" id="ga-chg">Depuis votre dernier contrôle</h2><p class="fr-text--sm">' + esc(new Date(d.le * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })) + '</p></div>' +
+      '<ul class="ga-changements__liste">' + l.map(function (x) { return '<li><p class="fr-badge fr-badge--sm fr-badge--' + x.type + ' fr-badge--no-icon">' + esc(x.badge) + '</p><p>' + esc(x.texte) + '</p></li>'; }).join('') + '</ul>' +
+      '<button type="button" class="fr-btn fr-btn--sm fr-btn--secondary" data-garder-etat>Garder cet état comme référence</button><p class="fr-text--xs ga-note">Le widget compare quand vous ouvrez cette page : il ne surveille pas le document en continu.</p></section>';
+  }
+  function garderEtat() {
+    var X = window.ChangementsAcces, etat = X.photographier(brut, analyse), plan = X.planGarder({ ressources: brut.ressources || [], regles: brut.regles || [] }, etat, controles !== null);
+    var fini = function () { message = { type: 'success', texte: (DEMO ? 'Démonstration, rien n\'est enregistré. ' : '') + 'État gardé. Les prochaines visites compareront avec celui-ci.' }; rendre(); var t = document.getElementById('ga-chg'); if (t) { t.setAttribute('tabindex', '-1'); t.focus(); } };
+    if (DEMO) { controles = (controles || []).concat([Object.assign({ id: 99, Fait_le: Date.now() / 1000 }, X.versLigne(etat))]); fini(); return; }
+    grist.docApi.applyUserActions(plan.actions).catch(function (err) { if (!coupure(err)) throw err; }).then(chargerGrist).then(fini).catch(function (err) {
+      message = { type: 'error', texte: 'État non gardé : il faut être propriétaire du document. (' + ((err && err.message) || err) + ')' }; rendre();
+    });
+  }
+  zone.addEventListener('click', function (e) { var b = e.target.closest('[data-garder-etat]'); if (b) { b.disabled = true; garderEtat(); } });
 
   function vueAlertes(a) {
     return '<div class="ga-alertes">' + a.alertes.map(function (x) {
@@ -429,7 +458,7 @@
       if (focus) { var fg = document.getElementById(focus); if (fg) fg.focus(); }
       return;
     }
-    h += vueSynthese(a) + '<h2 class="fr-h5 ga-section">Alertes</h2>' + vueAlertes(a) +
+    h += vueSynthese(a) + vueChangements(a) + '<h2 class="fr-h5 ga-section">Alertes</h2>' + vueAlertes(a) +
       '<h2 class="fr-h5 ga-section">Lecture par colonne</h2>' +
       '<div class="ga-filtres"><div class="fr-select-group"><label class="fr-label" for="ga-vue">Afficher</label><select class="fr-select" id="ga-vue">' +
       [['tout', 'Toutes les colonnes'], ['sensibles', 'Colonnes sensibles'], ['public', 'Colonnes lisibles par le public'], ['examiner', 'Colonnes à examiner']].map(function (o) {

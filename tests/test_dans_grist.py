@@ -78,7 +78,7 @@ with sync_playwright() as p:
     pg.locator('.cl-onglets button', has_text='Réglages').click()
     pg.locator('label[for=rg-partage-prive]').click(); pg.get_by_role('button', name='Enregistrer').click()
     pg.locator('.cl-onglets button', has_text='Aperçu').click()
-    verifier('démo : partage réservé, public ne lit rien', 'Réservé aux personnes invitées' in pg.locator('.ga-tuiles').inner_text() and pg.locator('.ga-grille tbody tr td:last-child .ga-etat--success').count() == 0)
+    verifier('démo : partage réservé, public ne lit rien', 'Réservé aux personnes invitées' in pg.locator('.lab-chiffres').inner_text() and pg.locator('.ga-grille tbody tr td:last-child .ga-etat--success').count() == 0)
     pg.close()
 
     # --- Démonstration : gérer les accès
@@ -131,7 +131,7 @@ with sync_playwright() as p:
         {'sensibles': {'Agents': ['Courriel'], 'Budget': ['Montant']}})
     pg, f = ouvrir(b, m, ACCES_PUBLIC, erreurs)
     f.locator('.ga-alertes').wait_for()
-    tuiles = f.locator('.ga-tuiles').inner_text()
+    tuiles = f.locator('.lab-chiffres').inner_text()
     verifier('grist : partage public lu', 'Public en lecture' in tuiles)
     verifier('grist : rôles comptés, rôle hérité compris', '1 propriétaire, 1 éditeur, 1 lecteur' in tuiles)
     page = f.locator('body').inner_text()
@@ -183,7 +183,7 @@ with sync_playwright() as p:
         return h
     pg, f = ouvrir(b, mock(meta_tables(REGLES, RESSOURCES), {'sensibles': {'Agents': ['Courriel'], 'Budget': ['Montant']}}), serveur(False), erreurs)
     f.locator('.ga-alertes').wait_for()
-    verifier('sonde : document public constaté comme visiteur', 'constaté comme visiteur' in f.locator('.ga-tuiles').inner_text())
+    verifier('sonde : document public constaté comme visiteur', 'constaté comme visiteur' in f.locator('.lab-chiffres').inner_text())
     al = f.locator('.ga-alertes').inner_text()
     verifier('sonde : contrôle direct sans écart', 'Contrôle direct sans écart' in al and 'plus que prévu' not in al)
     verifier('sonde : colonne reçue signalée', f.locator('#ga-t1 .ga-recu').count() == 3 and 'refusée au public' in f.locator('details.ga-table').nth(1).locator('summary').inner_text())

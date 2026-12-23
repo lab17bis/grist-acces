@@ -34,6 +34,9 @@
     { table: 'Propositions_publiques', signature: ['Consultation', 'Titre'], outil: 'grist-consultation', libelle: 'Propositions à modérer', reservees: '*', lecteursPermis: true,
       equipe: 'les personnes qui gèrent la consultation', regles: 'grist-consultation, Réglages › Données' },
 
+    { table: 'Arguments', signature: ['Proposition', 'Sens', 'Depose_par'], outil: 'grist-consultation', libelle: 'Arguments d\'une consultation', reservees: ['Depose_par'], lecteursPermis: true,
+      equipe: 'les personnes invitées', regles: 'grist-consultation, Réglages › Données' },
+
     // grist-management : charge vécue par personne, équipes et managers.
     { table: 'Charge', signature: ['Saisi_par', 'Nominatif'], outil: 'grist-management', libelle: 'Charge vécue', reservees: ['Saisi_par', 'Nom'],
       equipe: 'chaque personne pour ses propres réponses', regles: 'grist-management, Réglages › Données' },
@@ -43,8 +46,18 @@
     // grist-reunion : présences nominatives et propositions reçues par formulaire.
     { table: 'Presences', signature: ['Reunion'], outil: 'grist-reunion', libelle: 'Présences aux réunions', reservees: '*', lecteursPermis: true,
       equipe: 'les personnes invitées', regles: null },
+    { table: 'Avis_reunion', signature: ['Reunion', 'Note'], outil: 'grist-reunion', libelle: 'Utilité ressentie des réunions', reservees: '*', lecteursPermis: true,
+      equipe: 'les personnes invitées', regles: 'grist-reunion, Réglages › Données' },
     { table: 'Propositions_publiques', signature: ['Reunion', 'Titre'], outil: 'grist-reunion', libelle: 'Points proposés par formulaire', reservees: '*', lecteursPermis: true,
-      equipe: 'les personnes invitées', regles: 'grist-reunion, Réglages › Données' }
+      equipe: 'les personnes invitées', regles: 'grist-reunion, Réglages › Données' },
+
+    // grist-projet : mesures d'un projet, avec les mêmes droits que ses actions.
+    { table: 'Indicateurs', signature: ['Projet', 'Cible', 'Releve_le'], outil: 'grist-projet', libelle: 'Indicateurs des projets', reservees: '*', lecteursPermis: true,
+      equipe: 'les personnes qui voient le projet', regles: 'grist-projet, Réglages › Données' },
+
+    // grist-acces : états gardés pour comparer.
+    { table: 'Controles_acces', signature: ['Fait_le', 'Partage', 'Detail'], outil: 'grist-acces', libelle: 'Contrôles gardés', reservees: '*',
+      equipe: 'les propriétaires', regles: null }
   ];
 
   // tables : [{ tableId, colonnes: [{ colId }] }]. Renvoie { tableId: { connue, reservees: [colId] } }.

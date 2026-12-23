@@ -20,12 +20,6 @@ body { background: var(--background-default-grey); color: var(--text-default-gre
 .ga-vide { color: var(--text-mention-grey); font-style: italic; }
 
 /* Synthèse */
-.ga-tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; }
-.ga-tuile { border: 1px solid var(--border-default-grey); border-top: 4px solid var(--border-plain-blue-france); padding: .75rem 1rem; background: var(--background-default-grey); }
-.ga-tuile p { margin: 0; }
-.ga-tuile__titre { font-size: .875rem; font-weight: 700; }
-.ga-tuile__valeur { font-size: 1.375rem; font-weight: 700; color: var(--text-title-blue-france); line-height: 1.4; }
-.ga-tuile__detail { font-size: .8125rem; color: var(--text-mention-grey); }
 
 /* Alertes */
 .ga-alertes .fr-alert + .fr-alert { margin-top: .75rem; }
@@ -91,3 +85,14 @@ body { background: var(--background-default-grey); color: var(--text-default-gre
 .gg-regles li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid var(--border-default-grey); }
 .gg-regles li > span { flex: 1 1 20rem; font-size: .875rem; }
 .gg-indication { flex-basis: 100%; margin: 0 .75rem .5rem; }
+
+/* Depuis le dernier contrôle. */
+.ga-changements { margin: 0 0 2rem; }
+.ga-changements__tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; }
+.ga-changements__tete p { margin: 0; color: var(--text-mention-grey); }
+.ga-changements__liste { list-style: none; margin: 0 0 1rem; padding: 0; border-top: 1px solid var(--border-default-grey); }
+.ga-changements__liste li { display: grid; grid-template-columns: minmax(12rem, 1fr) 3fr; gap: .25rem 1.5rem; align-items: baseline; padding: .75rem 0; border-bottom: 1px solid var(--border-default-grey); }
+.ga-changements__liste p { margin: 0; overflow-wrap: anywhere; }
+.ga-changements__liste .fr-badge { justify-self: start; max-width: 100%; }
+@media (max-width: 36em) { .ga-changements__liste li { grid-template-columns: 1fr; } }
+@media print { [data-garder-etat] { display: none; } }
